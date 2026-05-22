@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{% block title %}{{ site_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body data-eco="{{ '1' if current_user and current_user.settings and current_user.settings.eco_mode else '0' }}">
+
+{% if show_loader|default(false) %}
+<div id="loader" aria-hidden="true">
+  <div class="loader-logo">{{ site_name|upper }}</div>
+  <div class="progress-shell"><div class="progress-bar" id="loaderBar"></div></div>
+  <div class="progress-text" id="loaderText">0%</div>
+</div>
+{% endif %}
+
+{% block body %}{% endblock %}
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

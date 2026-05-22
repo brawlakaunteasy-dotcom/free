@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Kirish - {{ site_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="nav-actions">
+    <a class="btn ghost" href="{{ url_for('landing') }}">BOSH SAHIFA</a>
+  </div>
+</header>
+
+<div class="auth-shell">
+  <div class="auth-card">
+    <h2 class="auth-title">QAYTIB KELDINGIZMI!</h2>
+    <p class="auth-sub">Hisobingizga kiring va domenlaringizni boshqaring.</p>
+    <div class="error-msg" id="err"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="username">USERNAME YOKI EMAIL</label>
+        <input id="username" name="username" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="password">PAROL</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button class="btn primary full" type="submit">KIRISH</button>
+    </form>
+    <div class="auth-foot">
+      Hisobingiz yo'qmi? <a href="{{ url_for('register_page') }}">RO'YXATDAN O'TING</a>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = document.getElementById('err');
+  err.classList.remove('show');
+  const body = {
+    username: document.getElementById('username').value.trim(),
+    password: document.getElementById('password').value,
+  };
+  try {
+    const r = await api('/api/login', { method: 'POST', body });
+    toast('Xush kelibsiz!', 'success', 1500);
+    setTimeout(() => { window.location.href = r.redirect || '/dashboard'; }, 400);
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.add('show');
+  }
+});
+</script>
+{% endblock %}

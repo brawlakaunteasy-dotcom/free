@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Admin - {{ site_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ - ADMIN</div>
+  <div class="nav-actions">
+    <a class="btn ghost" href="{{ url_for('dashboard') }}">DASHBOARD</a>
+    <button class="btn" onclick="logout()">CHIQISH</button>
+  </div>
+</header>
+
+<main class="content" style="max-width: 1100px; margin: 0 auto;">
+  <div class="content-head">
+    <h2>ADMIN PANEL</h2>
+    <span style="color: var(--text-dim);">{{ users|length }} foydalanuvchi · {{ domains|length }} domen</span>
+  </div>
+
+  <div class="panel">
+    <h3>CLOUDFLARE API TOKEN</h3>
+    <p style="color: var(--text-dim); margin-top:-6px;">
+      DNS yozuvlarini yaratish uchun Cloudflare API tokenini kiriting (Zone.DNS edit huquqi bilan).
+    </p>
+    <div class="row">
+      <div class="field" style="flex:1;">
+        <label>API TOKEN</label>
+        <input id="cfToken" type="password" placeholder="{{ '*** mavjud ***' if config.cloudflare_api_token else 'tokenni kiriting' }}" />
+      </div>
+    </div>
+    <button class="btn primary" id="saveTokenBtn">TOKENNI SAQLASH</button>
+  </div>
+
+  <div class="panel">
+    <h3>ROOT DOMENLAR</h3>
+    <p style="color: var(--text-dim); margin-top:-6px;">
+      Foydalanuvchilar ushbu root domenlar ostida subdomen oladi. Har biri uchun
+      Cloudflare Zone ID kiriting (token bilan birga DNS yozuvlari yaratiladi).
+    </p>
+
+    <div class="row">
+      <div class="field" style="flex:2;">
+        <label>DOMEN</label>
+        <input id="newRoot" placeholder="masalan: themcdomain.uz" />
+      </div>
+      <div class="field" style="flex:2;">
+        <label>ZONE ID</label>
+        <input id="newZone" placeholder="cloudflare zone id" />
+      </div>
+      <div class="field" style="flex:1; display:flex; align-items:flex-end;">
+        <button class="btn primary full" id="addRootBtn">QO'SHISH</button>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th>Domen</th><th>Zone ID</th><th>Holat</th><th></th></tr></thead>
+      <tbody id="rootsTable">
+        {% for r in config.root_domains %}
+          <tr data-d="{{ r.domain }}">
+            <td><code>{{ r.domain }}</code></td>
+            <td><code>{{ r.zone_id or '—' }}</code></td>
+            <td>{% if r.active %}<span class="badge on">FAOL</span>{% else %}<span class="badge off">O'CHIQ</span>{% endif %}</td>
+            <td style="text-align:right;">
+              <button class="btn ghost" data-act="toggle" data-d="{{ r.domain }}">{{ "O'CHIRISH" if r.active else "YOQISH" }}</button>
+              <button class="btn danger" data-act="delete" data-d="{{ r.domain }}">DELETE</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>FOYDALANUVCHILAR</h3>
+    <table>
+      <thead><tr><th>Username</th><th>Email</th><th>Domenlar</th><th>Yaratilgan</th></tr></thead>
+      <tbody>
+        {% for u in users.values() %}
+          <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ u.email or '-' }}</td>
+            <td>{{ domains|selectattr('owner', 'equalto', u.username)|list|length }}</td>
+            <td>{{ u.created_at[:10] }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>DOMENLAR</h3>
+    <table>
+      <thead><tr><th>Domen</th><th>Egasi</th><th>IP:Port</th><th>Cloudflare</th></tr></thead>
+      <tbody>
+        {% for d in domains %}
+          <tr>
+            <td><code>{{ d.full_name }}</code></td>
+            <td>{{ d.owner }}</td>
+            <td>{% if d.ip %}{{ d.ip }}:{{ d.port }}{% else %}—{% endif %}</td>
+            <td>{% if d.cf_record_id %}<span class="badge on">SYNC</span>{% else %}<span class="badge off">LOKAL</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+document.getElementById('saveTokenBtn').addEventListener('click', async () => {
+  const t = document.getElementById('cfToken').value.trim();
+  if (!t) return toast('Token kiriting', 'error');
+  try {
+    await api('/api/admin/cloudflare', { method: 'POST', body: { token: t } });
+    toast('Token saqlandi', 'success');
+    document.getElementById('cfToken').value = '';
+  } catch (e) { toast(e.message, 'error'); }
+});
+
+document.getElementById('addRootBtn').addEventListener('click', async () => {
+  const d = document.getElementById('newRoot').value.trim();
+  const z = document.getElementById('newZone').value.trim();
+  if (!d) return toast('Domen kiriting', 'error');
+  try {
+    await api('/api/admin/roots', { method: 'POST', body: { domain: d, zone_id: z } });
+    toast('Root qo\'shildi', 'success');
+    setTimeout(() => location.reload(), 600);
+  } catch (e) { toast(e.message, 'error'); }
+});
+
+document.getElementById('rootsTable').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const d = btn.dataset.d;
+  try {
+    if (act === 'toggle') {
+      await api('/api/admin/roots/' + encodeURIComponent(d) + '/toggle', { method: 'POST' });
+    } else if (act === 'delete') {
+      if (!confirm("O'chirilsinmi: " + d + "?")) return;
+      await api('/api/admin/roots/' + encodeURIComponent(d) + '/delete', { method: 'POST' });
+    }
+    setTimeout(() => location.reload(), 300);
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+</script>
+{% endblock %}

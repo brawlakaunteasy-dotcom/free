@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Ro'yxatdan o'tish - {{ site_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="nav-actions">
+    <a class="btn ghost" href="{{ url_for('landing') }}">BOSH SAHIFA</a>
+  </div>
+</header>
+
+<div class="auth-shell">
+  <div class="auth-card">
+    <h2 class="auth-title">YANGI HISOB</h2>
+    <p class="auth-sub">Ma'lumotlaringizni kiriting va biznes qo'shiling!</p>
+    <div class="error-msg" id="err"></div>
+    <form id="regForm">
+      <div class="field">
+        <label for="username">USERNAME</label>
+        <input id="username" name="username" required minlength="3" maxlength="24" />
+      </div>
+      <div class="field">
+        <label for="email">EMAIL</label>
+        <input id="email" name="email" type="email" required />
+      </div>
+      <div class="field">
+        <label for="password">PAROL (kamida 6 ta belgi)</label>
+        <input id="password" name="password" type="password" required minlength="6" />
+      </div>
+      <div class="field">
+        <label for="password2">PAROLNI QAYTA KIRITING</label>
+        <input id="password2" name="password2" type="password" required minlength="6" />
+      </div>
+      <button class="btn primary full" type="submit">RO'YXATDAN O'TISH</button>
+    </form>
+    <div class="auth-foot">
+      Hisobingiz bormi? <a href="{{ url_for('login_page') }}">KIRISH</a>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('regForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = document.getElementById('err');
+  err.classList.remove('show');
+  const u = document.getElementById('username').value.trim();
+  const em = document.getElementById('email').value.trim();
+  const p1 = document.getElementById('password').value;
+  const p2 = document.getElementById('password2').value;
+  if (p1 !== p2) {
+    err.textContent = "Parollar mos kelmadi";
+    err.classList.add('show');
+    return;
+  }
+  try {
+    const r = await api('/api/register', { method: 'POST', body: { username: u, email: em, password: p1 } });
+    toast('Hisob yaratildi!', 'success', 1500);
+    setTimeout(() => { window.location.href = r.redirect || '/welcome'; }, 400);
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.add('show');
+  }
+});
+</script>
+{% endblock %}

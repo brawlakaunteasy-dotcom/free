@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% set show_loader = true %}
+{% block title %}{{ site_name }} - bepul subdomenlar{% endblock %}
+{% block body %}
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="nav-actions">
+    {% if current_user %}
+      <a class="btn ghost" href="{{ url_for('dashboard') }}">DASHBOARD</a>
+      <button class="btn primary" onclick="logout()">CHIQISH</button>
+    {% else %}
+      <button class="btn primary" data-menu-toggle="loginMenu">KIRISH</button>
+      <div class="menu-pop" id="loginMenu" onclick="event.stopPropagation()">
+        <h4>HISOBINGIZ</h4>
+        <div class="stack">
+          <a class="btn full" href="{{ url_for('login_page') }}">KIRISH</a>
+          <a class="btn primary full" href="{{ url_for('register_page') }}">RO'YXATDAN O'TISH</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</header>
+
+<section class="hero">
+  <h1>BEPUL .UZ SUBDOMEN</h1>
+  <p>
+    Minecraft serveringiz uchun chiroyli, qisqa va eslab qoladigan domen oling.
+    Cloudflare orqali tezkor TCP marshrut, A va SRV yozuvlari avtomatik sozlanadi.
+    Bitta hisobga maksimal {{ 5 }} ta subdomen.
+  </p>
+  <div class="cta-row">
+    {% if current_user %}
+      <a class="btn primary" href="{{ url_for('order_page') }}">DOMEN BUYURTMA QILISH</a>
+      <a class="btn" href="{{ url_for('my_domains_page') }}">DOMENLARIM</a>
+    {% else %}
+      <a class="btn primary" href="{{ url_for('register_page') }}">BOSHLASH</a>
+      <a class="btn" href="{{ url_for('login_page') }}">KIRISH</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats">
+  <div class="tile">
+    <div class="num" id="statUsers">0</div>
+    <div class="lbl">Foydalanuvchilar</div>
+  </div>
+  <div class="tile">
+    <div class="num" id="statDomains">0</div>
+    <div class="lbl">Ochilgan domenlar</div>
+  </div>
+  <div class="tile">
+    <div class="num" id="statActive">0</div>
+    <div class="lbl">Faol serverlar</div>
+  </div>
+  <div class="tile">
+    <div class="num" id="statRoots">0</div>
+    <div class="lbl">Root domenlar</div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="card">
+    <h3>Bepul subdomen</h3>
+    <p>Barcha subdomenlar 100% bepul. Hech qanday yashirin to'lov yo'q.</p>
+  </div>
+  <div class="card">
+    <h3>Cloudflare bilan</h3>
+    <p>A yozuvi va _minecraft._tcp SRV yozuvi avtomatik yaratiladi - serveringiz tayyor.</p>
+  </div>
+  <div class="card">
+    <h3>Minecraft uchun TCP</h3>
+    <p>Faqat TCP forwarding. IP va portni belgilang, qolganini biz qilamiz.</p>
+  </div>
+  <div class="card">
+    <h3>Bir nechta root</h3>
+    <p>.uz dan tashqari boshqa root domenlar ham mavjud - admin tanlaydi, siz olasiz.</p>
+  </div>
+  <div class="card">
+    <h3>Neon dizayn</h3>
+    <p>Animatsion, chiroyli va tez. Eco rejimi orqali animatsiyalarni o'chirish mumkin.</p>
+  </div>
+  <div class="card">
+    <h3>Maks 5 ta domen</h3>
+    <p>Har bir foydalanuvchi 5 tagacha subdomen oladi va ularni o'chira olmaydi.</p>
+  </div>
+</section>
+
+<script>
+(async function () {
+  try {
+    const s = await api('/api/stats');
+    countUp(document.getElementById('statUsers'), s.users);
+    countUp(document.getElementById('statDomains'), s.domains);
+    countUp(document.getElementById('statActive'), s.active_domains);
+    countUp(document.getElementById('statRoots'), s.root_domains.length);
+  } catch (e) { /* ignore */ }
+})();
+</script>
+{% endblock %}

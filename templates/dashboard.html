@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if section == 'domains' %}Domenlarim
+  {% elif section == 'order' %}Domen buyurtma
+  {% elif section == 'settings' %}Sozlamalar
+  {% elif section == 'profile' %}Profil
+  {% else %}Dashboard{% endif %} - {{ site_name }}
+{% endblock %}
+{% block body %}
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">THEMC<span class="dot">.</span>UZ</div>
+    <a href="{{ url_for('my_domains_page') }}" class="{{ 'active' if section == 'domains' else '' }}">
+      <span class="ico">🌐</span><span class="label">DOMENLARIM</span>
+    </a>
+    <a href="{{ url_for('order_page') }}" class="{{ 'active' if section == 'order' else '' }}">
+      <span class="ico">➕</span><span class="label">DOMEN BUYURTMA</span>
+    </a>
+    <a href="{{ url_for('settings_page') }}" class="{{ 'active' if section == 'settings' else '' }}">
+      <span class="ico">⚙️</span><span class="label">SOZLAMALAR</span>
+    </a>
+    <a href="{{ url_for('profile_page') }}" class="{{ 'active' if section == 'profile' else '' }}">
+      <span class="ico">👤</span><span class="label">PROFIL</span>
+    </a>
+    <div class="grow"></div>
+    {% if is_admin %}
+      <a href="{{ url_for('admin_page') }}"><span class="ico">🛡️</span><span class="label">ADMIN</span></a>
+    {% endif %}
+    <a href="{{ url_for('landing') }}"><span class="ico">🏠</span><span class="label">BOSH SAHIFA</span></a>
+    <a href="#" onclick="logout(); return false;"><span class="ico">🚪</span><span class="label">CHIQISH</span></a>
+  </aside>
+
+  <main class="content">
+    {% if section == 'domains' %}{% include 'partials/_domains.html' %}{% endif %}
+    {% if section == 'order' %}{% include 'partials/_order.html' %}{% endif %}
+    {% if section == 'settings' %}{% include 'partials/_settings.html' %}{% endif %}
+    {% if section == 'profile' %}{% include 'partials/_profile.html' %}{% endif %}
+  </main>
+</div>
+{% endblock %}
