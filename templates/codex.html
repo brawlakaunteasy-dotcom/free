@@ -88,12 +88,19 @@
           <div class="session-list" id="sessions">
             {% if sessions %}
               {% for s in sessions %}
-                <div class="session-row">
+                <div class="session-row" data-sid="{{ s.id }}" data-name="{{ s.name }}">
                   <div class="info">
-                    <div class="nm">{{ s.name }}</div>
+                    <div class="nm">{{ s.name }}
+                      {% if s.repo_url %}
+                        <a href="{{ s.repo_url }}" target="_blank" rel="noopener" style="font-size:12px; margin-left:6px;">↗ GitHub</a>
+                      {% endif %}
+                    </div>
                     <div class="me">{{ s.file_count }} fayl · {{ s.spec[:80] }}...</div>
                   </div>
                   <a class="btn primary sm" href="{{ s.download_url }}">⬇ ZIP</a>
+                  {% if github_connected and not s.repo_url %}
+                    <button class="btn sm push-btn" data-sid="{{ s.id }}" data-name="{{ s.name }}">⤴ GitHub</button>
+                  {% endif %}
                 </div>
               {% endfor %}
             {% else %}
@@ -135,6 +142,51 @@
       setTimeout(() => location.reload(), 400);
     });
 
+    // Mavjud sessiyalar uchun push tugmalari
+    function bindPushButtons(scope) {
+      (scope || document).querySelectorAll('.push-btn').forEach((b) => {
+        if (b.dataset.bound) return;
+        b.dataset.bound = '1';
+        b.addEventListener('click', async () => {
+          const sid = b.dataset.sid;
+          const defaultName = (b.dataset.name || 'aurexai-project').toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+          const repoName = prompt("GitHub repo nomi:", defaultName);
+          if (!repoName) return;
+          const isPriv = confirm("Repo yopiq (private) bo'lsinmi? OK = ha, Cancel = ochiq");
+          b.disabled = true;
+          b.textContent = "⏳ yuklanmoqda...";
+          try {
+            const r = await window.api('/api/codex/push', {
+              method: 'POST',
+              body: { session_id: sid, repo_name: repoName, private: isPriv },
+            });
+            window.toast('Repo yaratildi: ' + r.repo_url, 'success', 5000);
+            // sessiya qatoriga GitHub linkini qo'shish
+            const row = b.closest('.session-row');
+            if (row) {
+              const nm = row.querySelector('.nm');
+              if (nm && !nm.querySelector('a[href*="github.com"]')) {
+                const a = document.createElement('a');
+                a.href = r.repo_url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.style.fontSize = '12px';
+                a.style.marginLeft = '6px';
+                a.textContent = '↗ GitHub';
+                nm.appendChild(a);
+              }
+              b.remove();
+            }
+          } catch (e) {
+            window.toast(e.message, 'error', 5000);
+            b.disabled = false;
+            b.textContent = '⤴ GitHub';
+          }
+        });
+      });
+    }
+    bindPushButtons();
+
     document.getElementById('codexRunBtn').addEventListener('click', async () => {
       const spec = document.getElementById('codexSpec').value.trim();
       const status = document.getElementById('codexStatus');
@@ -151,14 +203,19 @@
         const list = document.getElementById('sessions');
         const row = document.createElement('div');
         row.className = 'session-row';
+        row.dataset.sid = r.session.id;
+        row.dataset.name = r.session.name;
+        const ghConnected = {{ (github_connected|default(false))|tojson }};
         row.innerHTML = `
           <div class="info">
             <div class="nm">${r.session.name}</div>
             <div class="me">${r.session.file_count} fayl · ${r.session.spec || ''}</div>
           </div>
-          <a class="btn primary sm" href="${r.session.download_url}">⬇ ZIP</a>`;
+          <a class="btn primary sm" href="${r.session.download_url}">⬇ ZIP</a>
+          ${ghConnected ? `<button class="btn sm push-btn" data-sid="${r.session.id}" data-name="${r.session.name}">⤴ GitHub</button>` : ''}`;
         if (list.querySelector('div[style*="text-muted"]')) list.innerHTML = '';
         list.prepend(row);
+        bindPushButtons(row);
       } catch (e) {
         status.textContent = '✗ Xato: ' + e.message;
         window.toast(e.message, 'error');

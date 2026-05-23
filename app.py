@@ -14,6 +14,7 @@ Asosiy xususiyatlar:
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -82,6 +83,7 @@ CODEX_DAILY_LIMIT_SECONDS = 4 * 60 * 60  # 4 soat
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "aurexai-dev-secret-please-change-me")
+app.permanent_session_lifetime = timedelta(days=30)
 
 # ---------------------------------------------------------------------------
 # JSON saqlash yordamchilari
@@ -453,6 +455,7 @@ def api_register():
         "telegram": "",
     }
     save_users(users)
+    session.permanent = True
     session["uid"] = uid
     return jsonify({"ok": True, "redirect": url_for("chat_page")})
 
@@ -465,6 +468,7 @@ def api_login():
     uid, user = _user_by_email(email)
     if not user or not check_password_hash(user["password_hash"], pwd):
         return jsonify({"error": "Email yoki parol noto'g'ri"}), 401
+    session.permanent = bool(p.get("remember", True))
     session["uid"] = uid
     return jsonify({"ok": True, "redirect": url_for("chat_page")})
 
@@ -847,6 +851,122 @@ def codex_download(zip_id):
     if not fp.exists():
         abort(404)
     return send_file(fp, as_attachment=True, download_name=f"{zip_id}.zip")
+
+
+@app.post("/api/codex/push")
+@login_required
+def api_codex_push():
+    """Generatsiya qilingan ZIP faylini yangi GitHub repo'ga yuklaydi."""
+    user = current_user()
+    if get_user_tier(user) != "plus":
+        return jsonify({"error": "Codex faqat PLUS obunada"}), 403
+    codex = load_codex()
+    rec = codex.get(user["id"], {}) or {}
+    token = rec.get("github_token")
+    if not token:
+        return jsonify({"error": "Avval GitHub tokenni ulang"}), 400
+
+    p = request.get_json(silent=True) or {}
+    session_id = (p.get("session_id") or "").strip()
+    repo_name = (p.get("repo_name") or "").strip().replace(" ", "-")
+    private = bool(p.get("private", False))
+    if not session_id or not session_id.isalnum():
+        return jsonify({"error": "session_id noto'g'ri"}), 400
+    if not repo_name or not all(c.isalnum() or c in "-_." for c in repo_name) or len(repo_name) > 80:
+        return jsonify({"error": "Repo nomi: 1-80 ta belgi, harf/raqam/-/_/. dan iborat"}), 400
+
+    sess = next((s for s in rec.get("sessions", []) if s["id"] == session_id), None)
+    if not sess:
+        return jsonify({"error": "Session topilmadi"}), 404
+    zip_path = EXPORT_DIR / f"{session_id}.zip"
+    if not zip_path.exists():
+        return jsonify({"error": "ZIP fayl topilmadi"}), 404
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    # 1) Repo yaratish (auto_init = True bo'lsa default branch va boshlang'ich commit yaratiladi)
+    create = requests.post(
+        "https://api.github.com/user/repos",
+        headers=headers,
+        json={
+            "name": repo_name,
+            "private": private,
+            "auto_init": True,
+            "description": f"AurexAi Codex: {sess.get('spec', '')[:80]}",
+        },
+        timeout=20,
+    )
+    if create.status_code not in (200, 201):
+        return jsonify({
+            "error": f"Repo yaratilmadi ({create.status_code})",
+            "detail": create.text[:300],
+        }), 502
+    repo = create.json()
+    owner_login = repo["owner"]["login"]
+    repo_full = f"{owner_login}/{repo_name}"
+    repo_url = repo["html_url"]
+    default_branch = repo.get("default_branch", "main")
+
+    # 2) Fayllarni Contents API orqali yuklash
+    uploaded = 0
+    failed = []
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for entry in zf.namelist():
+            if entry.endswith("/"):
+                continue
+            try:
+                content = zf.read(entry)
+            except KeyError:
+                continue
+            # ZIP ichida fayllar "{proj}/path/file" ko'rinishida — root prefiksini olib tashlaymiz
+            parts = entry.split("/", 1)
+            inner_path = parts[1] if len(parts) > 1 else parts[0]
+            if not inner_path or inner_path == "README.md":
+                # README.md auto_init tomonidan yaratilgan — uni almashtiramiz
+                pass
+            b64 = base64.b64encode(content).decode("ascii")
+            put_url = f"https://api.github.com/repos/{repo_full}/contents/{inner_path}"
+            # Mavjud bo'lsa SHA olish kerak
+            sha = None
+            existing = requests.get(put_url, headers=headers, params={"ref": default_branch}, timeout=15)
+            if existing.status_code == 200:
+                try:
+                    sha = existing.json().get("sha")
+                except Exception:
+                    sha = None
+            payload = {
+                "message": f"Add {inner_path}",
+                "content": b64,
+                "branch": default_branch,
+            }
+            if sha:
+                payload["sha"] = sha
+            put = requests.put(put_url, headers=headers, json=payload, timeout=20)
+            if put.status_code in (200, 201):
+                uploaded += 1
+            else:
+                failed.append({"path": inner_path, "code": put.status_code})
+
+    # 3) Sessionga repo URL'ini yozib qo'yamiz
+    codex_all = load_codex()
+    rec2 = codex_all.get(user["id"], {}) or {}
+    for s in rec2.get("sessions", []):
+        if s["id"] == session_id:
+            s["repo_url"] = repo_url
+            break
+    codex_all[user["id"]] = rec2
+    save_codex(codex_all)
+
+    return jsonify({
+        "ok": True,
+        "repo_url": repo_url,
+        "uploaded": uploaded,
+        "failed": failed[:5],
+    })
 
 # ---------------------------------------------------------------------------
 # ADMIN: site config
