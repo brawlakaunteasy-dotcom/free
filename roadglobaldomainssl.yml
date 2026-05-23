@@ -1,0 +1,187 @@
+# =====================================================================
+# AurexAi — DOMEN + SSL bilan ishlab chiqarish (production)
+#
+# Ubuntu 22.04 / Debian 12 server, root yoki sudo huquqi bilan.
+# Domen DNS A yozuvi server IP'ga to'g'ri ko'rsatilganligini tekshiring.
+# =====================================================================
+
+project: AurexAi
+mode: production
+domain: "aurexai.uz"          # <- O'ZGARTIRING
+admin_email: "owner@aurexai.uz"
+service_user: "aurex"
+app_dir: "/opt/aurexai"
+
+requirements:
+  os: "Ubuntu 22.04 LTS yoki Debian 12"
+  ram: ">=1 GB"
+  open_ports: [80, 443]
+  dns:
+    - type: A
+      name: "@"
+      value: "<SERVER_IPV4>"
+    - type: A
+      name: "www"
+      value: "<SERVER_IPV4>"
+
+steps:
+
+  - id: 1
+    title: "Tizimni yangilash va kerakli paketlar"
+    commands:
+      - "sudo apt update && sudo apt upgrade -y"
+      - "sudo apt install -y python3 python3-venv python3-pip git nginx ufw certbot python3-certbot-nginx"
+
+  - id: 2
+    title: "Foydalanuvchi yaratish (xavfsizlik)"
+    commands:
+      - "sudo adduser --system --group --home /opt/aurexai aurex"
+      - "sudo mkdir -p /opt/aurexai && sudo chown -R aurex:aurex /opt/aurexai"
+
+  - id: 3
+    title: "Loyihani klonlash"
+    commands:
+      - "sudo -u aurex git clone https://github.com/<owner>/<repo>.git /opt/aurexai/app"
+
+  - id: 4
+    title: "Virtual muhit + kutubxonalar"
+    commands:
+      - "sudo -u aurex python3 -m venv /opt/aurexai/venv"
+      - "sudo -u aurex /opt/aurexai/venv/bin/pip install --upgrade pip"
+      - "sudo -u aurex /opt/aurexai/venv/bin/pip install -r /opt/aurexai/app/requirements.txt"
+
+  - id: 5
+    title: "SECRET_KEY generatsiya qilish"
+    commands:
+      - 'sudo -u aurex bash -c "python3 -c \"import secrets; print(secrets.token_hex(32))\" > /opt/aurexai/secret.key"'
+      - "sudo chmod 600 /opt/aurexai/secret.key"
+
+  - id: 6
+    title: "systemd service yaratish"
+    file: "/etc/systemd/system/aurexai.service"
+    content: |
+      [Unit]
+      Description=AurexAi (Flask + Gunicorn)
+      After=network.target
+
+      [Service]
+      User=aurex
+      Group=aurex
+      WorkingDirectory=/opt/aurexai/app
+      Environment="PATH=/opt/aurexai/venv/bin"
+      EnvironmentFile=-/opt/aurexai/.env
+      ExecStart=/opt/aurexai/venv/bin/gunicorn -w 3 -b 127.0.0.1:8000 \
+                --timeout 180 --keep-alive 5 app:app
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+    env_file: "/opt/aurexai/.env"
+    env_content: |
+      SECRET_KEY=<bu yerga 5-qadamdagi qiymatni qo'ying>
+    commands_after:
+      - "sudo systemctl daemon-reload"
+      - "sudo systemctl enable --now aurexai"
+      - "sudo systemctl status aurexai --no-pager"
+
+  - id: 7
+    title: "Nginx konfiguratsiya (HTTP)"
+    file: "/etc/nginx/sites-available/aurexai"
+    content: |
+      server {
+          listen 80;
+          server_name aurexai.uz www.aurexai.uz;          # <- domeningiz
+
+          # SSE (stream) uchun timeout va buffering sozlamalari
+          proxy_read_timeout 300s;
+          proxy_connect_timeout 60s;
+          proxy_buffering off;
+          proxy_cache off;
+
+          client_max_body_size 25M;
+
+          location /static/ {
+              alias /opt/aurexai/app/static/;
+              expires 7d;
+              access_log off;
+          }
+
+          location / {
+              proxy_pass http://127.0.0.1:8000;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_http_version 1.1;
+              proxy_set_header Connection "";
+          }
+      }
+    commands_after:
+      - "sudo ln -sf /etc/nginx/sites-available/aurexai /etc/nginx/sites-enabled/aurexai"
+      - "sudo rm -f /etc/nginx/sites-enabled/default"
+      - "sudo nginx -t"
+      - "sudo systemctl reload nginx"
+
+  - id: 8
+    title: "UFW firewall"
+    commands:
+      - "sudo ufw allow OpenSSH"
+      - "sudo ufw allow 'Nginx Full'"
+      - "sudo ufw --force enable"
+
+  - id: 9
+    title: "SSL sertifikat (Let's Encrypt)"
+    description: "Certbot avtomatik ravishda HTTPS ga aylantirish (HTTP→HTTPS redirect) qiladi."
+    commands:
+      - "sudo certbot --nginx -d aurexai.uz -d www.aurexai.uz --email owner@aurexai.uz --agree-tos --redirect --non-interactive"
+    verify:
+      - "https://aurexai.uz ochiladi va yashil qulf ko'rinadi"
+      - "http://aurexai.uz HTTPS ga avtomatik o'tadi"
+
+  - id: 10
+    title: "Sertifikatni avtomatik yangilashni tekshirish"
+    commands:
+      - "sudo systemctl list-timers | grep certbot"
+      - "sudo certbot renew --dry-run"
+
+  - id: 11
+    title: "Kuzatish (logs)"
+    commands:
+      - "sudo journalctl -u aurexai -f"
+      - "sudo tail -f /var/log/nginx/access.log"
+      - "sudo tail -f /var/log/nginx/error.log"
+
+  - id: 12
+    title: "Ma'lumotlarni zaxiralash (cron)"
+    file: "/etc/cron.daily/aurexai-backup"
+    content: |
+      #!/bin/bash
+      DEST="/var/backups/aurexai"
+      mkdir -p "$DEST"
+      tar czf "$DEST/data-$(date +%F).tar.gz" -C /opt/aurexai/app data
+      find "$DEST" -name "data-*.tar.gz" -mtime +14 -delete
+    commands_after:
+      - "sudo chmod +x /etc/cron.daily/aurexai-backup"
+
+  - id: 13
+    title: "Yangilashlar (deploy)"
+    description: "Repodan yangi versiyani yuklash"
+    commands:
+      - "sudo -u aurex git -C /opt/aurexai/app pull"
+      - "sudo -u aurex /opt/aurexai/venv/bin/pip install -r /opt/aurexai/app/requirements.txt"
+      - "sudo systemctl restart aurexai"
+
+security_notes:
+  - "Default admin parolini darhol o'zgartiring (data/users.json yoki UI orqali)."
+  - "Cloudflare ortidan ishlatsangiz, asl IP'ni cheklash uchun nginx'da real_ip_from sozlang."
+  - "data/ papkasiga faqat aurex foydalanuvchisi yoza olishi shart: chmod -R 700."
+  - "API keylar plaintext saqlanadi. Kerak bo'lsa pythonning cryptography paketi bilan shifrlash mumkin (kelajak yangilanish)."
+
+troubleshooting:
+  - issue: "502 Bad Gateway"
+    fix: "sudo systemctl status aurexai - gunicorn yiqilganmi tekshiring; loglarni ko'ring"
+  - issue: "Stream uziladi"
+    fix: "Nginx blokda proxy_buffering off va proxy_read_timeout 300s borligini tekshiring"
+  - issue: "Certbot xatosi: A record"
+    fix: "DNS A yozuvi server IP'ga to'g'ri ko'rsatilganmi va 5-30 min tarqalishni kuting"

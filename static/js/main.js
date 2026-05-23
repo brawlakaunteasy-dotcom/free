@@ -1,75 +1,150 @@
-/* themcdomain.uz - shared client-side helpers */
+/* AurexAi - shared client helpers (theme, loader, api, toast, menus) */
 
 (function () {
-  // ---------- eco mode ----------
-  const body = document.body;
-  if (body.dataset.eco === "1") body.classList.add("eco");
+  // ---------------- THEME ----------------
+  const THEME_KEY = "aurexai-theme";
+  const root = document.documentElement;
 
-  window.applyEco = function (on) {
-    if (on) body.classList.add("eco");
-    else body.classList.remove("eco");
+  function systemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light" : "dark";
+  }
+
+  window.applyTheme = function (mode) {
+    // mode: "light" | "dark" | "auto"
+    const eff = mode === "auto" ? systemTheme() : mode;
+    root.setAttribute("data-theme", eff);
+    if (mode) localStorage.setItem(THEME_KEY, mode);
   };
 
-  // ---------- toast ----------
+  // initial theme
+  const saved = localStorage.getItem(THEME_KEY) || "auto";
+  window.applyTheme(saved);
+
+  // OS theme listener (if user is in auto)
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+      if ((localStorage.getItem(THEME_KEY) || "auto") === "auto") window.applyTheme("auto");
+    });
+  }
+
+  window.toggleTheme = function () {
+    const cur = root.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const next = cur === "light" ? "dark" : "light";
+    window.applyTheme(next);
+  };
+
+  // ---------------- TOAST ----------------
   window.toast = function (msg, kind = "info", ms = 3500) {
-    const wrap = document.getElementById("toastWrap");
-    if (!wrap) return alert(msg);
+    let wrap = document.getElementById("toastWrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "toastWrap";
+      wrap.className = "toast-wrap";
+      document.body.appendChild(wrap);
+    }
     const el = document.createElement("div");
     el.className = "toast " + kind;
     el.textContent = msg;
     wrap.appendChild(el);
     setTimeout(() => {
-      el.style.transition = "opacity 0.4s ease, transform 0.4s ease";
+      el.style.transition = "opacity .35s, transform .35s";
       el.style.opacity = "0";
-      el.style.transform = "translateX(100%)";
-      setTimeout(() => el.remove(), 400);
+      el.style.transform = "translateX(120%)";
+      setTimeout(() => el.remove(), 380);
     }, ms);
   };
 
-  // ---------- fetch helper ----------
+  // ---------------- FETCH HELPER ----------------
   window.api = async function (url, opts = {}) {
     const init = {
       method: opts.method || "GET",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
     };
-    if (opts.body) init.body = JSON.stringify(opts.body);
-    const resp = await fetch(url, init);
+    if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+    const r = await fetch(url, init);
     let data = null;
-    try { data = await resp.json(); } catch (_) { /* ignore */ }
-    if (!resp.ok) {
-      const msg = (data && (data.error || data.message)) || ("HTTP " + resp.status);
-      throw new Error(msg);
+    try { data = await r.json(); } catch (_) { /* empty */ }
+    if (!r.ok) {
+      const msg = (data && (data.error || data.message)) || ("HTTP " + r.status);
+      const err = new Error(msg);
+      err.status = r.status;
+      err.data = data;
+      throw err;
     }
     return data || {};
   };
 
-  // ---------- loader ----------
-  const loader = document.getElementById("loader");
-  if (loader) {
+  // ---------------- LOADER (4 STAGE) ----------------
+  // expects #loader, #loaderBar, #loaderText, #stageList
+  async function runLoader() {
+    const loader = document.getElementById("loader");
+    if (!loader) return;
     const bar = document.getElementById("loaderBar");
     const txt = document.getElementById("loaderText");
-    let pct = 0;
-    const eco = body.classList.contains("eco");
-    const total = eco ? 600 : 1900;
-    const step = eco ? 80 : 60;
-    const start = Date.now();
-    const id = setInterval(() => {
-      const elapsed = Date.now() - start;
-      pct = Math.min(100, Math.round((elapsed / total) * 100));
-      bar.style.width = pct + "%";
-      txt.textContent = pct + "%";
-      if (pct >= 100) {
-        clearInterval(id);
-        setTimeout(() => {
-          loader.classList.add("hide");
-          setTimeout(() => loader.remove(), 600);
-        }, 200);
-      }
-    }, step);
+    const stageEls = [...document.querySelectorAll("#stageList li")];
+
+    function setPct(p, label) {
+      bar.style.width = p + "%";
+      txt.innerHTML = `<strong>${p}%</strong> · ${label}`;
+    }
+    function activate(idx) {
+      stageEls.forEach((el, i) => {
+        el.classList.toggle("active", i === idx);
+        el.classList.toggle("done", i < idx);
+      });
+    }
+
+    // STAGE 1 — Internet tezligini tekshirish (simulyatsiya: ping ga kichik fayl)
+    activate(0);
+    const t0 = performance.now();
+    try {
+      await fetch("/static/css/style.css?_=" + Date.now(), { cache: "no-store" });
+    } catch (_) {}
+    const elapsed = Math.max(40, performance.now() - t0);
+    const speedLabel = elapsed < 200 ? "Tez" : elapsed < 600 ? "Yaxshi" : "Sekin";
+    for (let i = 0; i <= 25; i++) {
+      setPct(i, `Tarmoq tezligi (${speedLabel})`);
+      await sleep(14);
+    }
+
+    // STAGE 2 — Saytni yuklash
+    activate(1);
+    for (let i = 26; i <= 60; i++) {
+      setPct(i, "Sayt fayllari yuklanmoqda");
+      await sleep(12);
+    }
+
+    // STAGE 3 — Qurilma turini aniqlash
+    activate(2);
+    const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 760;
+    const dev = isMobile ? "Mobil qurilma" : "Kompyuter";
+    for (let i = 61; i <= 85; i++) {
+      setPct(i, `Qurilma: ${dev}`);
+      await sleep(12);
+    }
+
+    // STAGE 4 — Animatsiyalar
+    activate(3);
+    for (let i = 86; i <= 100; i++) {
+      setPct(i, "Animatsiyalar tayyorlanmoqda");
+      await sleep(16);
+    }
+    stageEls.forEach((el, i) => { if (i === stageEls.length - 1) el.classList.add("done"); });
+    await sleep(280);
+    loader.classList.add("hide");
+    setTimeout(() => loader.remove(), 700);
+  }
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runLoader);
+  } else {
+    runLoader();
   }
 
-  // ---------- dropdown menu ----------
+  // ---------------- DROPDOWN MENUS ----------------
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest("[data-menu-toggle]");
     if (trigger) {
@@ -82,35 +157,35 @@
       e.stopPropagation();
       return;
     }
-    if (!e.target.closest(".menu-pop")) {
-      document.querySelectorAll(".menu-pop").forEach((m) => m.classList.remove("open"));
+    if (!e.target.closest(".menu-pop") && !e.target.closest(".model-popover")) {
+      document.querySelectorAll(".menu-pop, .model-popover").forEach((m) => m.classList.remove("open"));
     }
   });
 
-  // ---------- counter animation ----------
-  window.countUp = function (el, target, duration = 1200) {
-    if (body.classList.contains("eco")) {
-      el.textContent = target;
-      return;
-    }
-    const start = performance.now();
-    const from = 0;
-    function tick(now) {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = Math.round(from + (target - from) * eased);
-      if (t < 1) requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-  };
-
-  // ---------- logout helper ----------
+  // ---------------- LOGOUT HELPER ----------------
   window.logout = async function () {
     try {
-      await api("/api/logout", { method: "POST" });
+      await window.api("/api/logout", { method: "POST" });
       window.location.href = "/";
     } catch (e) {
-      toast(e.message, "error");
+      window.toast(e.message, "error");
     }
+  };
+
+  // ---------------- HUMAN BYTES ----------------
+  window.fmtBytes = function (n) {
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + " MB";
+    return (n / 1024 / 1024 / 1024).toFixed(2) + " GB";
+  };
+
+  // ---------------- SECONDS -> H:M:S ----------------
+  window.fmtDuration = function (s) {
+    s = Math.max(0, parseInt(s, 10) || 0);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return `${h}s ${m}d ${sec}s`;
   };
 })();

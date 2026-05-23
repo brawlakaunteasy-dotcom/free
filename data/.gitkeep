@@ -1,0 +1,2 @@
+# this file ensures the data/ directory exists in fresh clones
+# the application will create users.json, chats.json, etc. inside this folder at startup

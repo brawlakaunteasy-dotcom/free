@@ -1,99 +1,113 @@
 {% extends "base.html" %}
-{% set show_loader = true %}
-{% block title %}{{ site_name }} - bepul subdomenlar{% endblock %}
+{% block title %}{{ site_name }} - sun'iy intellekt{% endblock %}
 {% block body %}
+
 <header class="topbar">
-  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }}</span>
+  </div>
+
   <div class="nav-actions">
+    <a class="btn ghost sm" href="{{ url_for('catalog_page') }}">Katalog</a>
+
+    <button class="theme-toggle" onclick="toggleTheme()" title="Tema almashtirish">
+      <span class="knob" id="themeKnob">☾</span>
+    </button>
+
     {% if current_user %}
-      <a class="btn ghost" href="{{ url_for('dashboard') }}">DASHBOARD</a>
-      <button class="btn primary" onclick="logout()">CHIQISH</button>
+      <a class="btn ghost sm" href="{{ url_for('chat_page') }}">Chat</a>
+      {% if is_admin %}
+        <a class="btn ghost sm" href="{{ url_for('admin_page') }}">Admin</a>
+      {% endif %}
+      <button class="btn sm" onclick="logout()">Chiqish</button>
     {% else %}
-      <button class="btn primary" data-menu-toggle="loginMenu">KIRISH</button>
-      <div class="menu-pop" id="loginMenu" onclick="event.stopPropagation()">
-        <h4>HISOBINGIZ</h4>
-        <div class="stack">
-          <a class="btn full" href="{{ url_for('login_page') }}">KIRISH</a>
-          <a class="btn primary full" href="{{ url_for('register_page') }}">RO'YXATDAN O'TISH</a>
-        </div>
-      </div>
+      <a class="btn ghost sm" href="{{ url_for('login_page') }}">Kirish</a>
+      <a class="btn primary sm" href="{{ url_for('register_page') }}">Ro'yxatdan o'tish</a>
     {% endif %}
   </div>
 </header>
 
-<section class="hero">
-  <h1>BEPUL .UZ SUBDOMEN</h1>
-  <p>
-    Minecraft serveringiz uchun chiroyli, qisqa va eslab qoladigan domen oling.
-    Cloudflare orqali tezkor TCP marshrut, A va SRV yozuvlari avtomatik sozlanadi.
-    Bitta hisobga maksimal {{ 5 }} ta subdomen.
-  </p>
-  <div class="cta-row">
-    {% if current_user %}
-      <a class="btn primary" href="{{ url_for('order_page') }}">DOMEN BUYURTMA QILISH</a>
-      <a class="btn" href="{{ url_for('my_domains_page') }}">DOMENLARIM</a>
-    {% else %}
-      <a class="btn primary" href="{{ url_for('register_page') }}">BOSHLASH</a>
-      <a class="btn" href="{{ url_for('login_page') }}">KIRISH</a>
-    {% endif %}
-  </div>
-</section>
+<section class="hero-shell">
+  <h1>Salom, men <span class="accent">{{ site_name }}</span></h1>
+  <p class="tagline">{{ site_tagline }}. Cheksiz imkoniyat — bitta savol uzog'idan.</p>
 
-<section class="stats">
-  <div class="tile">
-    <div class="num" id="statUsers">0</div>
-    <div class="lbl">Foydalanuvchilar</div>
-  </div>
-  <div class="tile">
-    <div class="num" id="statDomains">0</div>
-    <div class="lbl">Ochilgan domenlar</div>
-  </div>
-  <div class="tile">
-    <div class="num" id="statActive">0</div>
-    <div class="lbl">Faol serverlar</div>
-  </div>
-  <div class="tile">
-    <div class="num" id="statRoots">0</div>
-    <div class="lbl">Root domenlar</div>
-  </div>
-</section>
+  <form class="chat-input-shell neon-frame" id="heroForm">
+    <textarea id="heroInput" rows="1" placeholder="Bugun sizga qanday yordam beraman?" aria-label="Savol yozish"></textarea>
+    <div class="chat-input-actions">
+      <button type="button" class="icon-btn" title="Fayl yuklash (skoro)" onclick="window.toast('Tez orada qo\\'shiladi','warn')">＋</button>
+      <button type="button" class="icon-btn" title="Internet qidiruv (skoro)" onclick="window.toast('Tez orada qo\\'shiladi','warn')">⌘</button>
+      <button type="button" class="model-pick" id="heroModelBtn">
+        <span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 8px var(--neon);"></span>
+        <span>Model tanlash</span>
+        <span class="arrow">▾</span>
+      </button>
+      <div class="grow"></div>
+      <button type="submit" class="icon-btn send" id="heroSend" title="Yuborish">↑</button>
+    </div>
+  </form>
 
-<section class="features">
-  <div class="card">
-    <h3>Bepul subdomen</h3>
-    <p>Barcha subdomenlar 100% bepul. Hech qanday yashirin to'lov yo'q.</p>
+  <div class="hero-quick">
+    <span class="pill" data-q="Menga Python da kalkulyator yozib ber">🧮 Kalkulyator yozish</span>
+    <span class="pill" data-q="Mening biznes g'oyamni baholab ber: ...">💡 G'oya baholash</span>
+    <span class="pill" data-q="Bugungi rejam: erta turish, sport, ish. Maslahat ber">📋 Kun rejasi</span>
+    <span class="pill" data-q="React komponentlarini optimallashtirish bo'yicha tushuntir">⚛️ React maslahat</span>
   </div>
-  <div class="card">
-    <h3>Cloudflare bilan</h3>
-    <p>A yozuvi va _minecraft._tcp SRV yozuvi avtomatik yaratiladi - serveringiz tayyor.</p>
-  </div>
-  <div class="card">
-    <h3>Minecraft uchun TCP</h3>
-    <p>Faqat TCP forwarding. IP va portni belgilang, qolganini biz qilamiz.</p>
-  </div>
-  <div class="card">
-    <h3>Bir nechta root</h3>
-    <p>.uz dan tashqari boshqa root domenlar ham mavjud - admin tanlaydi, siz olasiz.</p>
-  </div>
-  <div class="card">
-    <h3>Neon dizayn</h3>
-    <p>Animatsion, chiroyli va tez. Eco rejimi orqali animatsiyalarni o'chirish mumkin.</p>
-  </div>
-  <div class="card">
-    <h3>Maks 5 ta domen</h3>
-    <p>Har bir foydalanuvchi 5 tagacha subdomen oladi va ularni o'chira olmaydi.</p>
+
+  <div class="footer-tiny">
+    {{ footer_text }}
+    <a href="{{ url_for('catalog_page') }}">Tariflar</a> ·
+    <a href="https://t.me/{{ telegram_username }}" target="_blank" rel="noopener">Telegram</a>
   </div>
 </section>
 
 <script>
-(async function () {
-  try {
-    const s = await api('/api/stats');
-    countUp(document.getElementById('statUsers'), s.users);
-    countUp(document.getElementById('statDomains'), s.domains);
-    countUp(document.getElementById('statActive'), s.active_domains);
-    countUp(document.getElementById('statRoots'), s.root_domains.length);
-  } catch (e) { /* ignore */ }
+(function () {
+  const form = document.getElementById('heroForm');
+  const input = document.getElementById('heroInput');
+  const sendBtn = document.getElementById('heroSend');
+
+  function autoGrow() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(200, input.scrollHeight) + 'px';
+  }
+  input.addEventListener('input', autoGrow);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  document.querySelectorAll('.hero-quick .pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      input.value = p.dataset.q || '';
+      autoGrow();
+      input.focus();
+    });
+  });
+
+  document.getElementById('heroModelBtn').addEventListener('click', (e) => {
+    e.preventDefault();
+    // istalgan harakat — register/login oynasiga yo'naltiradi
+    {% if current_user %}
+      window.location.href = "{{ url_for('chat_page') }}";
+    {% else %}
+      window.location.href = "{{ url_for('login_page') }}";
+    {% endif %}
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const txt = input.value.trim();
+    if (!txt) return;
+    {% if current_user %}
+      // chat sahifasiga matn bilan o'tish
+      sessionStorage.setItem('aurexai-prefill', txt);
+      window.location.href = "{{ url_for('chat_page') }}";
+    {% else %}
+      // ro'yxatdan o'tish/kirish ekraniga
+      sessionStorage.setItem('aurexai-prefill', txt);
+      window.location.href = "{{ url_for('login_page') }}";
+    {% endif %}
+  });
 })();
 </script>
 {% endblock %}

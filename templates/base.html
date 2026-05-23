@@ -3,16 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0d0f17" />
 <title>{% block title %}{{ site_name }}{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{{ site_logo or url_for('static', filename='img/logo.svg') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+{% block head %}{% endblock %}
 </head>
-<body data-eco="{{ '1' if current_user and current_user.settings and current_user.settings.eco_mode else '0' }}">
+<body>
 
 {% if show_loader|default(false) %}
 <div id="loader" aria-hidden="true">
-  <div class="loader-logo">{{ site_name|upper }}</div>
-  <div class="progress-shell"><div class="progress-bar" id="loaderBar"></div></div>
-  <div class="progress-text" id="loaderText">0%</div>
+  <div class="loader-card">
+    <h1 class="loader-logo">{{ site_name }}</h1>
+    <div class="progress-shell"><div class="progress-bar" id="loaderBar"></div></div>
+    <div class="progress-text" id="loaderText"><strong>0%</strong> · Boshlanmoqda</div>
+    <ul class="stage-list" id="stageList">
+      <li><span class="dot"></span><span>Internet tezligi tekshirilmoqda</span></li>
+      <li><span class="dot"></span><span>Sayt resurslari yuklanmoqda</span></li>
+      <li><span class="dot"></span><span>Qurilma turi aniqlanmoqda</span></li>
+      <li><span class="dot"></span><span>Animatsiyalar tayyorlanmoqda</span></li>
+    </ul>
+  </div>
 </div>
 {% endif %}
 

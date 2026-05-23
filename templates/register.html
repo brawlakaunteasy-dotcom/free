@@ -1,39 +1,58 @@
 {% extends "base.html" %}
-{% block title %}Ro'yxatdan o'tish - {{ site_name }}{% endblock %}
+{% block title %}Yangi hisob - {{ site_name }}{% endblock %}
 {% block body %}
+
 <header class="topbar">
-  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }}</span>
+  </div>
   <div class="nav-actions">
-    <a class="btn ghost" href="{{ url_for('landing') }}">BOSH SAHIFA</a>
+    <button class="theme-toggle" onclick="toggleTheme()"><span class="knob">☾</span></button>
+    <a class="btn ghost sm" href="{{ url_for('landing') }}">Bosh sahifa</a>
   </div>
 </header>
 
 <div class="auth-shell">
-  <div class="auth-card">
-    <h2 class="auth-title">YANGI HISOB</h2>
-    <p class="auth-sub">Ma'lumotlaringizni kiriting va biznes qo'shiling!</p>
+  <div class="auth-card neon-frame">
+    <h2 class="auth-title">Yangi hisob yaratish</h2>
+    <p class="auth-sub">Ma'lumotlaringizni kiriting va bizga qo'shiling!</p>
+
     <div class="error-msg" id="err"></div>
+
     <form id="regForm">
       <div class="field">
-        <label for="username">USERNAME</label>
-        <input id="username" name="username" required minlength="3" maxlength="24" />
+        <label for="first">Ismingiz</label>
+        <input id="first" required maxlength="40" />
       </div>
       <div class="field">
-        <label for="email">EMAIL</label>
-        <input id="email" name="email" type="email" required />
+        <label for="last">Familiyangiz</label>
+        <input id="last" maxlength="40" />
       </div>
       <div class="field">
-        <label for="password">PAROL (kamida 6 ta belgi)</label>
-        <input id="password" name="password" type="password" required minlength="6" />
+        <label for="email">Elektron pochtangiz</label>
+        <input id="email" type="email" required />
       </div>
       <div class="field">
-        <label for="password2">PAROLNI QAYTA KIRITING</label>
-        <input id="password2" name="password2" type="password" required minlength="6" />
+        <label for="pwd">Parol (kamida 6 ta belgi)</label>
+        <input id="pwd" type="password" required minlength="6" />
       </div>
-      <button class="btn primary full" type="submit">RO'YXATDAN O'TISH</button>
+      <div class="field">
+        <label for="pwd2">Parolni qaytadan kiriting</label>
+        <input id="pwd2" type="password" required minlength="6" />
+      </div>
+
+      <label class="check" style="margin: 6px 0 14px;">
+        <input type="checkbox" id="agree" required />
+        <span>Men <a href="#">Maxfiylik siyosati</a> va <a href="#">Qoidalar</a> bilan tanishdim va roziman.</span>
+      </label>
+
+      <button class="btn success full" type="submit">RO'YXATDAN O'TISH</button>
     </form>
+
     <div class="auth-foot">
-      Hisobingiz bormi? <a href="{{ url_for('login_page') }}">KIRISH</a>
+      Hisobingiz bormi?
+      <a href="{{ url_for('login_page') }}">Kirish</a>
     </div>
   </div>
 </div>
@@ -43,19 +62,23 @@ document.getElementById('regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = document.getElementById('err');
   err.classList.remove('show');
-  const u = document.getElementById('username').value.trim();
-  const em = document.getElementById('email').value.trim();
-  const p1 = document.getElementById('password').value;
-  const p2 = document.getElementById('password2').value;
-  if (p1 !== p2) {
-    err.textContent = "Parollar mos kelmadi";
-    err.classList.add('show');
-    return;
+  if (!document.getElementById('agree').checked) {
+    err.textContent = "Qoidalarga rozi bo'lishingiz kerak";
+    err.classList.add('show'); return;
   }
   try {
-    const r = await api('/api/register', { method: 'POST', body: { username: u, email: em, password: p1 } });
-    toast('Hisob yaratildi!', 'success', 1500);
-    setTimeout(() => { window.location.href = r.redirect || '/welcome'; }, 400);
+    const r = await window.api('/api/register', {
+      method: 'POST',
+      body: {
+        first_name: document.getElementById('first').value.trim(),
+        last_name: document.getElementById('last').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('pwd').value,
+        password2: document.getElementById('pwd2').value,
+      },
+    });
+    window.toast('Hisob yaratildi!', 'success', 1200);
+    setTimeout(() => { window.location.href = r.redirect || '/chat'; }, 350);
   } catch (ex) {
     err.textContent = ex.message;
     err.classList.add('show');

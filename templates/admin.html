@@ -1,144 +1,373 @@
 {% extends "base.html" %}
 {% block title %}Admin - {{ site_name }}{% endblock %}
 {% block body %}
+
 <header class="topbar">
-  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ - ADMIN</div>
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }} · admin</span>
+  </div>
   <div class="nav-actions">
-    <a class="btn ghost" href="{{ url_for('dashboard') }}">DASHBOARD</a>
-    <button class="btn" onclick="logout()">CHIQISH</button>
+    <button class="theme-toggle" onclick="toggleTheme()"><span class="knob">☾</span></button>
+    <a class="btn ghost sm" href="{{ url_for('chat_page') }}">Chat</a>
+    <button class="btn sm" onclick="logout()">Chiqish</button>
   </div>
 </header>
 
-<main class="content" style="max-width: 1100px; margin: 0 auto;">
-  <div class="content-head">
-    <h2>ADMIN PANEL</h2>
-    <span style="color: var(--text-dim);">{{ users|length }} foydalanuvchi · {{ domains|length }} domen</span>
+<div class="admin-shell">
+  <h1>Admin panel</h1>
+  <div class="sub">{{ users|length }} foydalanuvchi · {{ providers|length }} provider · {{ models|length }} model · {{ keys|length }} key papka</div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" data-tab="site">Sayt</button>
+    <button class="tab-btn" data-tab="users">Foydalanuvchilar</button>
+    <button class="tab-btn" data-tab="providers">API providerlar</button>
+    <button class="tab-btn" data-tab="keys">API keylar</button>
+    <button class="tab-btn" data-tab="models">Modellar</button>
   </div>
 
-  <div class="panel">
-    <h3>CLOUDFLARE API TOKEN</h3>
-    <p style="color: var(--text-dim); margin-top:-6px;">
-      DNS yozuvlarini yaratish uchun Cloudflare API tokenini kiriting (Zone.DNS edit huquqi bilan).
-    </p>
-    <div class="row">
-      <div class="field" style="flex:1;">
-        <label>API TOKEN</label>
-        <input id="cfToken" type="password" placeholder="{{ '*** mavjud ***' if config.cloudflare_api_token else 'tokenni kiriting' }}" />
+  <!-- ============ SITE TAB ============ -->
+  <div class="tab-pane active" data-tab="site">
+    <div class="panel">
+      <h3>Sayt sozlamalari</h3>
+      <div class="row">
+        <div class="field"><label>Sayt nomi</label><input id="siteName" value="{{ cfg.site_name }}" /></div>
+        <div class="field"><label>Tagline</label><input id="siteTagline" value="{{ cfg.site_tagline }}" /></div>
       </div>
+      <div class="row">
+        <div class="field"><label>Logo URL (bo'sh = default)</label><input id="siteLogo" value="{{ cfg.site_logo }}" placeholder="https://.../logo.svg" /></div>
+        <div class="field"><label>Telegram username (sotib olish uchun)</label><input id="tgUser" value="{{ cfg.telegram_username }}" placeholder="AurexAiSupport" /></div>
+      </div>
+      <div class="field">
+        <label>Footer matni</label>
+        <input id="footerText" value="{{ cfg.footer_text }}" />
+      </div>
+      <button class="btn primary" id="saveSiteBtn">Saqlash</button>
     </div>
-    <button class="btn primary" id="saveTokenBtn">TOKENNI SAQLASH</button>
   </div>
 
-  <div class="panel">
-    <h3>ROOT DOMENLAR</h3>
-    <p style="color: var(--text-dim); margin-top:-6px;">
-      Foydalanuvchilar ushbu root domenlar ostida subdomen oladi. Har biri uchun
-      Cloudflare Zone ID kiriting (token bilan birga DNS yozuvlari yaratiladi).
-    </p>
-
-    <div class="row">
-      <div class="field" style="flex:2;">
-        <label>DOMEN</label>
-        <input id="newRoot" placeholder="masalan: themcdomain.uz" />
-      </div>
-      <div class="field" style="flex:2;">
-        <label>ZONE ID</label>
-        <input id="newZone" placeholder="cloudflare zone id" />
-      </div>
-      <div class="field" style="flex:1; display:flex; align-items:flex-end;">
-        <button class="btn primary full" id="addRootBtn">QO'SHISH</button>
-      </div>
-    </div>
-
-    <table>
-      <thead><tr><th>Domen</th><th>Zone ID</th><th>Holat</th><th></th></tr></thead>
-      <tbody id="rootsTable">
-        {% for r in config.root_domains %}
-          <tr data-d="{{ r.domain }}">
-            <td><code>{{ r.domain }}</code></td>
-            <td><code>{{ r.zone_id or '—' }}</code></td>
-            <td>{% if r.active %}<span class="badge on">FAOL</span>{% else %}<span class="badge off">O'CHIQ</span>{% endif %}</td>
-            <td style="text-align:right;">
-              <button class="btn ghost" data-act="toggle" data-d="{{ r.domain }}">{{ "O'CHIRISH" if r.active else "YOQISH" }}</button>
-              <button class="btn danger" data-act="delete" data-d="{{ r.domain }}">DELETE</button>
+  <!-- ============ USERS TAB ============ -->
+  <div class="tab-pane" data-tab="users">
+    <div class="panel">
+      <h3>Foydalanuvchilar</h3>
+      <table>
+        <thead>
+          <tr><th>Ism</th><th>Email</th><th>Tarif</th><th>Tugaydi</th><th>Yaratilgan</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for u in users.values() %}
+          <tr data-uid="{{ u.id }}">
+            <td>{{ u.first_name }} {{ u.last_name }} {% if u.is_admin %}<span class="badge plus">ADMIN</span>{% endif %}</td>
+            <td>{{ u.email }}</td>
+            <td>
+              <span class="badge {{ (u.subscription.tier if u.subscription else 'oddiy') }}">{{ (u.subscription.tier if u.subscription else 'oddiy')|upper }}</span>
+            </td>
+            <td>{% if u.subscription and u.subscription.expires_at %}{{ u.subscription.expires_at[:10] }}{% else %}—{% endif %}</td>
+            <td>{{ u.created_at[:10] }}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <select class="tier-sel" style="padding:6px 10px; border-radius:8px; background:var(--glass-soft); border:1px solid var(--border); color:var(--text);">
+                <option value="oddiy">ODDIY</option>
+                <option value="pro">PRO</option>
+                <option value="plus">PLUS</option>
+              </select>
+              <input class="days-in" type="number" value="30" min="1" max="365" style="width:60px; padding:6px 8px; border-radius:8px; background:var(--glass-soft); border:1px solid var(--border); color:var(--text);" />
+              <button class="btn sm grant-btn">Berish</button>
+              <button class="btn sm danger clear-btn">Chatni tozalash</button>
+              {% if not u.is_admin %}
+                <button class="btn sm danger del-btn">O'chirish</button>
+              {% endif %}
             </td>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
-  <div class="panel">
-    <h3>FOYDALANUVCHILAR</h3>
-    <table>
-      <thead><tr><th>Username</th><th>Email</th><th>Domenlar</th><th>Yaratilgan</th></tr></thead>
-      <tbody>
-        {% for u in users.values() %}
-          <tr>
-            <td>{{ u.username }}</td>
-            <td>{{ u.email or '-' }}</td>
-            <td>{{ domains|selectattr('owner', 'equalto', u.username)|list|length }}</td>
-            <td>{{ u.created_at[:10] }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <!-- ============ PROVIDERS TAB ============ -->
+  <div class="tab-pane" data-tab="providers">
+    <div class="panel">
+      <h3>API tunnellari (providerlar)</h3>
+      <p style="color:var(--text-dim); margin-top:-6px; font-size:13px;">
+        Misollar: OpenRouter (<code>https://openrouter.ai/api/v1</code>),
+        Together (<code>https://api.together.xyz/v1</code>),
+        OpenAI (<code>https://api.openai.com/v1</code>) va boshqa OpenAI-mos providerlar.
+      </p>
+      <div class="row">
+        <div class="field" style="flex:1;"><label>Nom</label><input id="newProvName" placeholder="OpenRouter" /></div>
+        <div class="field" style="flex:2;"><label>Base URL (chat/completions ni o'z ichiga olmaydi)</label><input id="newProvUrl" placeholder="https://openrouter.ai/api/v1" /></div>
+        <div class="field" style="flex:0 0 160px; display:flex; align-items:flex-end;"><button class="btn primary full" id="addProvBtn">Qo'shish</button></div>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Nom</th><th>Base URL</th><th></th></tr></thead>
+        <tbody id="provTable">
+          {% for p in providers %}
+            <tr>
+              <td><code>{{ p.id }}</code></td>
+              <td>{{ p.name }}</td>
+              <td><code>{{ p.base_url }}</code></td>
+              <td style="text-align:right;">
+                <button class="btn sm danger" onclick="delProvider('{{ p.id }}')">O'chirish</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
-  <div class="panel">
-    <h3>DOMENLAR</h3>
-    <table>
-      <thead><tr><th>Domen</th><th>Egasi</th><th>IP:Port</th><th>Cloudflare</th></tr></thead>
-      <tbody>
-        {% for d in domains %}
-          <tr>
-            <td><code>{{ d.full_name }}</code></td>
-            <td>{{ d.owner }}</td>
-            <td>{% if d.ip %}{{ d.ip }}:{{ d.port }}{% else %}—{% endif %}</td>
-            <td>{% if d.cf_record_id %}<span class="badge on">SYNC</span>{% else %}<span class="badge off">LOKAL</span>{% endif %}</td>
-          </tr>
+  <!-- ============ KEYS TAB ============ -->
+  <div class="tab-pane" data-tab="keys">
+    <div class="panel">
+      <h3>API key papkalari</h3>
+      <p style="color:var(--text-dim); margin-top:-6px; font-size:13px;">
+        Har bir papka bitta provider'ga taalluqli. Modelga papka biriktiring; tizim har so'rovda papkadagi keylardan birini tasodifiy tanlaydi va xato bo'lsa boshqasiga o'tadi.
+      </p>
+      <div class="row">
+        <div class="field" style="flex:1;"><label>Yangi papka nomi</label><input id="newFolderName" placeholder="OpenRouter free keylari" /></div>
+        <div class="field" style="flex:1;">
+          <label>Provider</label>
+          <select id="newFolderProv">
+            {% for p in providers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field" style="flex:0 0 140px; display:flex; align-items:flex-end;"><button class="btn primary full" id="addFolderBtn">Yaratish</button></div>
+      </div>
+
+      <div id="folderList">
+        {% for fid, f in keys.items() %}
+          <div class="panel" style="background:var(--glass-soft); margin-top:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong>{{ f.name }}</strong>
+                <span style="color:var(--text-muted); font-size:12px; margin-left:8px;">
+                  Provider: {{ (providers|selectattr('id','equalto',f.provider_id)|first).name if (providers|selectattr('id','equalto',f.provider_id)|list) else '?' }} ·
+                  Keylar: <strong>{{ f.keys|length }}</strong>
+                </span>
+              </div>
+              <button class="btn sm danger" onclick="delFolder('{{ fid }}')">Papkani o'chirish</button>
+            </div>
+            <div class="row" style="margin-top:10px;">
+              <div class="field" style="flex:1;"><input class="kkey" placeholder="API key (sk-... yoki ghp-...)" /></div>
+              <div class="field" style="flex:0 0 120px; display:flex; align-items:flex-end;"><button class="btn primary full" onclick="addKey(this, '{{ fid }}')">+ Key qo'shish</button></div>
+            </div>
+            <table>
+              <thead><tr><th>#</th><th>Key (qisman)</th><th></th></tr></thead>
+              <tbody>
+                {% for k in f.keys %}
+                  <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><code>{{ k[:8] }}…{{ k[-4:] }}</code></td>
+                    <td style="text-align:right;"><button class="btn sm danger" onclick="delKey('{{ fid }}', {{ loop.index0 }})">O'chirish</button></td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="3" style="color:var(--text-muted);">Hozircha key yo'q.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         {% endfor %}
-      </tbody>
-    </table>
+      </div>
+    </div>
   </div>
-</main>
+
+  <!-- ============ MODELS TAB ============ -->
+  <div class="tab-pane" data-tab="models">
+    <div class="panel">
+      <h3>Modellar</h3>
+      <p style="color:var(--text-dim); margin-top:-6px; font-size:13px;">
+        Har bir modelda: provider (qaysi tunnel orqali so'rov ketadi), key papka (qaysi keylardan tanlanadi), eng past tarif (kimlar ishlata oladi). Codex modelini bittagina belgilang — Codex sahifasi shu modeldan foydalanadi.
+      </p>
+
+      <div class="row">
+        <div class="field" style="flex:1;"><label>Ko'rinadigan nom</label><input id="mDisplay" placeholder="Trinity Large Thinking (Free)" /></div>
+        <div class="field" style="flex:1;"><label>Model identifikatori</label><input id="mName" placeholder="arcee-ai/trinity-large-thinking:free" /></div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;">
+          <label>Provider</label>
+          <select id="mProv">
+            {% for p in providers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Key papka</label>
+          <select id="mFolder">
+            {% for fid, f in keys.items() %}<option value="{{ fid }}">{{ f.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field" style="flex:1;">
+          <label>Eng past tarif</label>
+          <select id="mTier">
+            <option value="oddiy">ODDIY (hammasi)</option>
+            <option value="pro">PRO va undan yuqori</option>
+            <option value="plus">PLUS</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="align-items:center;">
+        <label class="check" style="margin-right:14px;"><input type="checkbox" id="mEnabled" checked /><span>Yoqilgan</span></label>
+        <label class="check"><input type="checkbox" id="mCodex" /><span>Codex modeli (faqat bittasi)</span></label>
+        <div class="grow" style="flex:1;"></div>
+        <button class="btn primary" id="addModelBtn">Model qo'shish</button>
+      </div>
+
+      <table style="margin-top:18px;">
+        <thead>
+          <tr><th>Nom</th><th>Identifier</th><th>Provider</th><th>Papka</th><th>Tarif</th><th>Holat</th><th></th></tr>
+        </thead>
+        <tbody id="modelTable">
+          {% for m in models %}
+            <tr data-mid="{{ m.id }}">
+              <td>{{ m.display_name }} {% if m.codex %}<span class="badge plus">CODEX</span>{% endif %}</td>
+              <td><code>{{ m.model_name }}</code></td>
+              <td>{{ (providers|selectattr('id','equalto',m.provider_id)|first).name if (providers|selectattr('id','equalto',m.provider_id)|list) else '?' }}</td>
+              <td>{{ keys.get(m.key_folder_id,{}).get('name','?') }}</td>
+              <td><span class="badge {{ m.min_tier }}">{{ m.min_tier|upper }}</span></td>
+              <td>{% if m.enabled %}<span class="badge on">YOQILGAN</span>{% else %}<span class="badge off">O'CHIQ</span>{% endif %}</td>
+              <td style="text-align:right;">
+                <button class="btn sm" onclick="toggleModel('{{ m.id }}', {{ (not m.enabled)|tojson }})">{{ "O'chirish" if m.enabled else "Yoqish" }}</button>
+                <button class="btn sm danger" onclick="delModel('{{ m.id }}')">Delete</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
 <script>
-document.getElementById('saveTokenBtn').addEventListener('click', async () => {
-  const t = document.getElementById('cfToken').value.trim();
-  if (!t) return toast('Token kiriting', 'error');
-  try {
-    await api('/api/admin/cloudflare', { method: 'POST', body: { token: t } });
-    toast('Token saqlandi', 'success');
-    document.getElementById('cfToken').value = '';
-  } catch (e) { toast(e.message, 'error'); }
+// ----- TABS -----
+document.querySelectorAll('#tabs .tab-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#tabs .tab-btn').forEach((x) => x.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelector('.tab-pane[data-tab="' + b.dataset.tab + '"]').classList.add('active');
+  });
 });
 
-document.getElementById('addRootBtn').addEventListener('click', async () => {
-  const d = document.getElementById('newRoot').value.trim();
-  const z = document.getElementById('newZone').value.trim();
-  if (!d) return toast('Domen kiriting', 'error');
+// ----- SITE -----
+document.getElementById('saveSiteBtn').addEventListener('click', async () => {
   try {
-    await api('/api/admin/roots', { method: 'POST', body: { domain: d, zone_id: z } });
-    toast('Root qo\'shildi', 'success');
+    await window.api('/api/admin/site', { method: 'POST', body: {
+      site_name: document.getElementById('siteName').value,
+      site_tagline: document.getElementById('siteTagline').value,
+      site_logo: document.getElementById('siteLogo').value,
+      telegram_username: document.getElementById('tgUser').value,
+      footer_text: document.getElementById('footerText').value,
+    }});
+    window.toast('Saqlandi', 'success');
     setTimeout(() => location.reload(), 600);
-  } catch (e) { toast(e.message, 'error'); }
+  } catch (e) { window.toast(e.message, 'error'); }
 });
 
-document.getElementById('rootsTable').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
-  const act = btn.dataset.act;
-  const d = btn.dataset.d;
-  try {
-    if (act === 'toggle') {
-      await api('/api/admin/roots/' + encodeURIComponent(d) + '/toggle', { method: 'POST' });
-    } else if (act === 'delete') {
-      if (!confirm("O'chirilsinmi: " + d + "?")) return;
-      await api('/api/admin/roots/' + encodeURIComponent(d) + '/delete', { method: 'POST' });
-    }
-    setTimeout(() => location.reload(), 300);
-  } catch (ex) { toast(ex.message, 'error'); }
+// ----- USERS -----
+document.querySelectorAll('tr[data-uid]').forEach((row) => {
+  const uid = row.dataset.uid;
+  const grant = row.querySelector('.grant-btn');
+  const clear = row.querySelector('.clear-btn');
+  const del = row.querySelector('.del-btn');
+  if (grant) grant.addEventListener('click', async () => {
+    const tier = row.querySelector('.tier-sel').value;
+    const days = parseInt(row.querySelector('.days-in').value, 10) || 30;
+    try {
+      await window.api('/api/admin/users/' + uid + '/subscription', { method: 'POST', body: { tier, days } });
+      window.toast('Obuna yangilandi', 'success');
+      setTimeout(() => location.reload(), 500);
+    } catch (e) { window.toast(e.message, 'error'); }
+  });
+  if (clear) clear.addEventListener('click', async () => {
+    if (!confirm("Foydalanuvchining barcha chatlari o'chirilsinmi?")) return;
+    try {
+      await window.api('/api/admin/users/' + uid + '/clear_chats', { method: 'POST' });
+      window.toast('Chatlar tozalandi', 'success');
+    } catch (e) { window.toast(e.message, 'error'); }
+  });
+  if (del) del.addEventListener('click', async () => {
+    if (!confirm("Foydalanuvchi butunlay o'chirilsinmi?")) return;
+    try {
+      await window.api('/api/admin/users/' + uid + '/delete', { method: 'POST' });
+      window.toast("O'chirildi", 'success');
+      setTimeout(() => location.reload(), 500);
+    } catch (e) { window.toast(e.message, 'error'); }
+  });
 });
+
+// ----- PROVIDERS -----
+document.getElementById('addProvBtn').addEventListener('click', async () => {
+  const name = document.getElementById('newProvName').value.trim();
+  const url = document.getElementById('newProvUrl').value.trim();
+  if (!name || !url) return window.toast('Nom va URL kerak', 'warn');
+  try {
+    await window.api('/api/admin/providers', { method: 'POST', body: { name, base_url: url } });
+    window.toast('Provider qo\'shildi', 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch (e) { window.toast(e.message, 'error'); }
+});
+async function delProvider(id) {
+  if (!confirm("Provider o'chirilsinmi?")) return;
+  await window.api('/api/admin/providers/' + id + '/delete', { method: 'POST' });
+  location.reload();
+}
+
+// ----- KEYS -----
+document.getElementById('addFolderBtn').addEventListener('click', async () => {
+  const name = document.getElementById('newFolderName').value.trim();
+  const provider_id = document.getElementById('newFolderProv').value;
+  if (!name) return window.toast('Papka nomi kerak', 'warn');
+  try {
+    await window.api('/api/admin/keys/folders', { method: 'POST', body: { name, provider_id } });
+    window.toast('Papka yaratildi', 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch (e) { window.toast(e.message, 'error'); }
+});
+async function delFolder(id) {
+  if (!confirm("Papkani va undagi keylarni o'chirilsinmi?")) return;
+  await window.api('/api/admin/keys/folders/' + id + '/delete', { method: 'POST' });
+  location.reload();
+}
+async function addKey(btn, fid) {
+  const inp = btn.closest('.row').querySelector('.kkey');
+  const key = inp.value.trim();
+  if (!key) return window.toast('Key bo\'sh', 'warn');
+  try {
+    await window.api('/api/admin/keys/folders/' + fid + '/keys', { method: 'POST', body: { key } });
+    window.toast('Key qo\'shildi', 'success');
+    setTimeout(() => location.reload(), 400);
+  } catch (e) { window.toast(e.message, 'error'); }
+}
+async function delKey(fid, idx) {
+  if (!confirm('Key o\'chirilsinmi?')) return;
+  await window.api('/api/admin/keys/folders/' + fid + '/keys/delete', { method: 'POST', body: { index: idx } });
+  location.reload();
+}
+
+// ----- MODELS -----
+document.getElementById('addModelBtn').addEventListener('click', async () => {
+  try {
+    await window.api('/api/admin/models', { method: 'POST', body: {
+      display_name: document.getElementById('mDisplay').value.trim(),
+      model_name: document.getElementById('mName').value.trim(),
+      provider_id: document.getElementById('mProv').value,
+      key_folder_id: document.getElementById('mFolder').value,
+      min_tier: document.getElementById('mTier').value,
+      enabled: document.getElementById('mEnabled').checked,
+      codex: document.getElementById('mCodex').checked,
+    }});
+    window.toast('Model qo\'shildi', 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch (e) { window.toast(e.message, 'error'); }
+});
+async function toggleModel(id, enabled) {
+  await window.api('/api/admin/models/' + id + '/update', { method: 'POST', body: { enabled } });
+  location.reload();
+}
+async function delModel(id) {
+  if (!confirm('Model o\'chirilsinmi?')) return;
+  await window.api('/api/admin/models/' + id + '/delete', { method: 'POST' });
+  location.reload();
+}
 </script>
 {% endblock %}

@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Codex - {{ site_name }}{% endblock %}
+{% block body %}
+
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }}</span>
+  </div>
+  <div class="nav-actions">
+    <button class="theme-toggle" onclick="toggleTheme()"><span class="knob">☾</span></button>
+    <a class="btn ghost sm" href="{{ url_for('chat_page') }}">Chat</a>
+    {% if is_admin %}<a class="btn ghost sm" href="{{ url_for('admin_page') }}">Admin</a>{% endif %}
+    <button class="btn sm" onclick="logout()">Chiqish</button>
+  </div>
+</header>
+
+{% if locked_tier %}
+  <div class="codex-shell">
+    <div class="codex-locked neon-frame" style="padding:60px 40px;">
+      <div class="lock">🔒</div>
+      <h2>Codex faqat PLUS obunada</h2>
+      <p>
+        Codex loyihalarni avtomatik yaratuvchi AurexAi agentidir. PLUS obunaga ega bo'lgan foydalanuvchilar
+        uni kuniga 4 soat ishlatishi mumkin. Tafsilotlarni katalogda ko'ring.
+      </p>
+      <a class="btn primary" href="{{ url_for('catalog_page') }}">Tariflarni ko'rish</a>
+    </div>
+  </div>
+{% else %}
+  <div class="codex-shell">
+    <h1 style="margin:0 0 6px;">🧠 Codex</h1>
+    <p style="color:var(--text-dim); margin-bottom:22px;">
+      Loyiha tavsifini bering — AurexAi to'liq fayl tuzilmasi bilan ZIP qaytaradi.
+      Kuniga 4 soatlik limit; har 24 soatda yangilanadi.
+    </p>
+
+    <div class="codex-grid">
+      <!-- LEFT: GitHub + usage -->
+      <div>
+        <div class="panel">
+          <h3>GitHub ulanishi</h3>
+          {% if github_connected %}
+            <p style="color:var(--good); margin:0 0 10px;">✓ Ulangan: <code>@{{ github_username }}</code></p>
+            <button class="btn danger sm" id="ghDisconnect">Uzish</button>
+          {% else %}
+            <p style="color:var(--text-dim); margin:0 0 10px;">
+              Codex ZIP fayllarni yaratganingizdan keyin GitHub'ga push qilish uchun
+              <b>fine-grained personal access token</b> kerak.
+            </p>
+            <ol style="font-size:13px; color:var(--text-dim); padding-left:18px;">
+              <li>github.com → Settings → Developer settings → Personal access tokens (Fine-grained) → Generate new</li>
+              <li>Repository access: All repos (yoki kerakli repo)</li>
+              <li>Permissions: Repository → Contents (Read+Write), Administration (Read+Write)</li>
+              <li>Tokenni nusxa olib quyiga joylashtiring</li>
+            </ol>
+            <div class="field">
+              <input id="ghToken" type="password" placeholder="ghp_..." />
+            </div>
+            <button class="btn primary full sm" id="ghConnect">Ulash</button>
+          {% endif %}
+        </div>
+
+        <div class="panel">
+          <h3>Bugungi limit</h3>
+          <div style="font-size:14px; color:var(--text-dim);" id="usageText">Yuklanyapti...</div>
+          <div class="usage-bar"><div id="usageFill"></div></div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+            Limit: 4 soat / kun · Reset: 00:00 UTC
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: generate -->
+      <div>
+        <div class="panel neon-frame" style="padding:22px;">
+          <h3>Yangi loyiha generatsiya qilish</h3>
+          <div class="field">
+            <label>Loyiha tavsifi (batafsil yozing)</label>
+            <textarea id="codexSpec" rows="6" placeholder="Misol: TODO ilovasi - Vue 3 + Vite. localStorage da saqlanadi. Drag-and-drop bilan tartiblanadi. Dark mode tugmasi bo'lsin."></textarea>
+          </div>
+          <button class="btn primary" id="codexRunBtn">⚡ Yaratish</button>
+          <div id="codexStatus" style="margin-top:12px; font-size:13px; color:var(--text-dim);"></div>
+        </div>
+
+        <div class="panel">
+          <h3>So'nggi sessiyalar</h3>
+          <div class="session-list" id="sessions">
+            {% if sessions %}
+              {% for s in sessions %}
+                <div class="session-row" data-sid="{{ s.id }}" data-name="{{ s.name }}">
+                  <div class="info">
+                    <div class="nm">{{ s.name }}
+                      {% if s.repo_url %}
+                        <a href="{{ s.repo_url }}" target="_blank" rel="noopener" style="font-size:12px; margin-left:6px;">↗ GitHub</a>
+                      {% endif %}
+                    </div>
+                    <div class="me">{{ s.file_count }} fayl · {{ s.spec[:80] }}...</div>
+                  </div>
+                  <a class="btn primary sm" href="{{ s.download_url }}">⬇ ZIP</a>
+                  {% if github_connected and not s.repo_url %}
+                    <button class="btn sm push-btn" data-sid="{{ s.id }}" data-name="{{ s.name }}">⤴ GitHub</button>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            {% else %}
+              <div style="color:var(--text-muted); font-size:13px;">Hozircha hech narsa yo'q.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const usedSec = {{ used_seconds|int }};
+    const limitSec = {{ daily_limit|int }};
+    function renderUsage(used) {
+      const pct = Math.min(100, (used / limitSec) * 100);
+      document.getElementById('usageFill').style.width = pct + '%';
+      document.getElementById('usageText').textContent =
+        'Ishlatildi: ' + window.fmtDuration(used) + ' / ' + window.fmtDuration(limitSec);
+    }
+    renderUsage(usedSec);
+
+    const connectBtn = document.getElementById('ghConnect');
+    if (connectBtn) connectBtn.addEventListener('click', async () => {
+      const t = document.getElementById('ghToken').value.trim();
+      if (!t) return window.toast('Token kiriting', 'warn');
+      try {
+        await window.api('/api/codex/github', { method: 'POST', body: { token: t } });
+        window.toast('GitHub ulandi', 'success');
+        setTimeout(() => location.reload(), 600);
+      } catch (e) { window.toast(e.message, 'error'); }
+    });
+
+    const dis = document.getElementById('ghDisconnect');
+    if (dis) dis.addEventListener('click', async () => {
+      if (!confirm('GitHub uzilsinmi?')) return;
+      await window.api('/api/codex/disconnect', { method: 'POST' });
+      window.toast('Uzildi', 'success');
+      setTimeout(() => location.reload(), 400);
+    });
+
+    // Mavjud sessiyalar uchun push tugmalari
+    function bindPushButtons(scope) {
+      (scope || document).querySelectorAll('.push-btn').forEach((b) => {
+        if (b.dataset.bound) return;
+        b.dataset.bound = '1';
+        b.addEventListener('click', async () => {
+          const sid = b.dataset.sid;
+          const defaultName = (b.dataset.name || 'aurexai-project').toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+          const repoName = prompt("GitHub repo nomi:", defaultName);
+          if (!repoName) return;
+          const isPriv = confirm("Repo yopiq (private) bo'lsinmi? OK = ha, Cancel = ochiq");
+          b.disabled = true;
+          b.textContent = "⏳ yuklanmoqda...";
+          try {
+            const r = await window.api('/api/codex/push', {
+              method: 'POST',
+              body: { session_id: sid, repo_name: repoName, private: isPriv },
+            });
+            window.toast('Repo yaratildi: ' + r.repo_url, 'success', 5000);
+            // sessiya qatoriga GitHub linkini qo'shish
+            const row = b.closest('.session-row');
+            if (row) {
+              const nm = row.querySelector('.nm');
+              if (nm && !nm.querySelector('a[href*="github.com"]')) {
+                const a = document.createElement('a');
+                a.href = r.repo_url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.style.fontSize = '12px';
+                a.style.marginLeft = '6px';
+                a.textContent = '↗ GitHub';
+                nm.appendChild(a);
+              }
+              b.remove();
+            }
+          } catch (e) {
+            window.toast(e.message, 'error', 5000);
+            b.disabled = false;
+            b.textContent = '⤴ GitHub';
+          }
+        });
+      });
+    }
+    bindPushButtons();
+
+    document.getElementById('codexRunBtn').addEventListener('click', async () => {
+      const spec = document.getElementById('codexSpec').value.trim();
+      const status = document.getElementById('codexStatus');
+      const btn = document.getElementById('codexRunBtn');
+      if (!spec) return window.toast('Loyiha tavsifini yozing', 'warn');
+      status.textContent = '⏳ Codex ishlamoqda... bu bir necha daqiqa olishi mumkin.';
+      btn.disabled = true;
+      try {
+        const r = await window.api('/api/codex/generate', { method: 'POST', body: { spec } });
+        status.textContent = '✓ Tayyor: ' + r.session.file_count + ' ta fayl yaratildi';
+        renderUsage(r.used_seconds || 0);
+        window.toast('Loyiha tayyor!', 'success');
+        // sessiyalarga qo'shish
+        const list = document.getElementById('sessions');
+        const row = document.createElement('div');
+        row.className = 'session-row';
+        row.dataset.sid = r.session.id;
+        row.dataset.name = r.session.name;
+        const ghConnected = {{ (github_connected|default(false))|tojson }};
+        row.innerHTML = `
+          <div class="info">
+            <div class="nm">${r.session.name}</div>
+            <div class="me">${r.session.file_count} fayl · ${r.session.spec || ''}</div>
+          </div>
+          <a class="btn primary sm" href="${r.session.download_url}">⬇ ZIP</a>
+          ${ghConnected ? `<button class="btn sm push-btn" data-sid="${r.session.id}" data-name="${r.session.name}">⤴ GitHub</button>` : ''}`;
+        if (list.querySelector('div[style*="text-muted"]')) list.innerHTML = '';
+        list.prepend(row);
+        bindPushButtons(row);
+      } catch (e) {
+        status.textContent = '✗ Xato: ' + e.message;
+        window.toast(e.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,110 @@
+# =====================================================================
+# AurexAi — LOKAL ishga tushirish yo'riqnomasi
+#
+# Bu YAML fayl odam o'qishi uchun mo'ljallangan: har bir bosqichda
+# bajariladigan komandalar va izohlar bor. Ketma-ket bajaring.
+# =====================================================================
+
+project: AurexAi
+mode: local-development
+default_port: 5000
+
+requirements:
+  os: "Linux / macOS / Windows (WSL2 tavsiya etiladi)"
+  python: ">=3.10"
+  pip: ">=22"
+  disk: "~200 MB"
+
+steps:
+
+  - id: 1
+    title: "Loyihani olish"
+    notes: "Agar siz ushbu repoda turgan bo'lsangiz, bu qadamni o'tkazib yuboring."
+    commands:
+      - "git clone https://github.com/<owner>/<repo>.git aurexai"
+      - "cd aurexai"
+
+  - id: 2
+    title: "Virtual muhit yaratish"
+    why: "Tizim Python'iga tegmaslik uchun"
+    commands_linux_mac:
+      - "python3 -m venv .venv"
+      - "source .venv/bin/activate"
+    commands_windows:
+      - "python -m venv .venv"
+      - ".venv\\Scripts\\activate"
+
+  - id: 3
+    title: "Kutubxonalarni o'rnatish"
+    commands:
+      - "pip install --upgrade pip"
+      - "pip install -r requirements.txt"
+
+  - id: 4
+    title: "Maxfiy kalit (SECRET_KEY) belgilash"
+    why: "Sessiyalar imzolanishi uchun. Lokalda majburiy emas, lekin tavsiya etiladi."
+    commands_linux_mac:
+      - 'export SECRET_KEY="$(python -c \"import secrets; print(secrets.token_hex(32))\")"'
+    commands_windows_powershell:
+      - '$env:SECRET_KEY = (python -c "import secrets; print(secrets.token_hex(32))")'
+
+  - id: 5
+    title: "Saytni ishga tushirish"
+    commands:
+      - "python app.py"
+    expected: "* Running on http://0.0.0.0:5000"
+    open: "http://localhost:5000"
+
+  - id: 6
+    title: "Admin sifatida kirish"
+    credentials:
+      email: "owner@aurexai.uz"
+      password: "BelizardjonAstro"
+    next: "Sozlamalar uchun /admin sahifasiga o'ting."
+
+  - id: 7
+    title: "API tunnel va keylar qo'shish (admin/admin)"
+    description: |
+      Admin panelda:
+      1) "API providerlar" tabidan tunnel qo'shing.
+         Misol: nom = "OpenRouter", base_url = "https://openrouter.ai/api/v1"
+      2) "API keylar" tabidan papka yarating va shu provider'ga ulang.
+         Papkaga bitta yoki bir nechta key qo'shing.
+         Tizim har so'rovda tasodifiy key tanlaydi.
+      3) "Modellar" tabidan model qo'shing va papkani biriktiring.
+
+  - id: 8
+    title: "Birinchi chatni sinab ko'rish"
+    description: |
+      Bosh sahifaga qayting → savol yozing → modelni tanlang → yuboring.
+      Javob stream tarzida (jonli yozilish bilan) keladi.
+
+  - id: 9
+    title: "Codex'ni sinab ko'rish (ixtiyoriy)"
+    description: |
+      Admin panelda PLUS modelni qo'shib, "Codex modeli" bayroqchasini yoqing.
+      Keyin admin akaunti uchun tarif PLUS bo'lganligini tekshiring (default: ha).
+      /codex sahifasiga kiring → loyiha tavsifini bering → ZIP yuklab oling.
+
+  - id: 10
+    title: "Ma'lumotlarni zaxiralash"
+    description: |
+      Barcha holat /data papkasida JSON fayllar:
+        - users.json, chats.json, providers.json, keys.json,
+          models.json, config.json, codex.json
+      Vaqti-vaqti bilan ushbu papkani arxivlang:
+    commands:
+      - "tar czf aurexai-backup-$(date +%F).tar.gz data/"
+
+troubleshooting:
+  - issue: "ModuleNotFoundError: flask"
+    fix: "Virtual muhit faollashtirilganmi tekshiring va `pip install -r requirements.txt` ni qayta yuguring"
+  - issue: "Port 5000 band"
+    fix: "Boshqa portda yuguring: `PORT=8080 python app.py`"
+  - issue: "AI javob bermayapti"
+    fix: |
+      1) /admin → API keylar — papkada yaroqli key bormi?
+      2) Provider base_url to'g'rimi?
+      3) Brauzer console (F12) da xato matni nima?
+  - issue: "Stream yarim qoldi"
+    fix: "API key kreditlari tugagan bo'lishi mumkin. Boshqa key qo'shing — tizim avtomatik almashadi."
