@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Chat - {{ site_name }}{% endblock %}
+{% block body %}
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo-mark">A</span>
+      <span>{{ site_name }}</span>
+    </div>
+
+    <button class="new-chat-btn" id="newChatBtn">
+      <span>+</span><span>Yangi chat</span>
+    </button>
+
+    <div class="section-title">Chatlar</div>
+    <div class="chat-list" id="chatList"></div>
+
+    <div class="sidebar-foot">
+      <div class="memory-bar" id="memoryBar">
+        <div id="memoryText">Xotira: 0 / 0</div>
+        <div class="bar"><div id="memoryFill"></div></div>
+      </div>
+
+      <div style="display:flex; gap:6px;">
+        <button class="theme-toggle" onclick="toggleTheme()" style="flex:1;">
+          <span class="knob">☾</span>
+        </button>
+        <a class="btn ghost sm" href="{{ url_for('catalog_page') }}" title="Katalog" style="flex:1; padding:8px 6px;">Katalog</a>
+      </div>
+
+      <div class="user-pill" data-menu-toggle="userMenu">
+        <div class="av">{{ (current_user.first_name or current_user.email or 'A')[0]|upper }}</div>
+        <div class="meta">
+          <div class="name">{{ current_user.first_name or current_user.email }}</div>
+          <div class="tier {{ tier }}">{{ tier|upper }}</div>
+        </div>
+        <span style="color:var(--text-muted);">⋯</span>
+      </div>
+
+      <div class="menu-pop" id="userMenu" style="position:relative; top:0; right:auto;">
+        <a class="item" href="{{ url_for('chat_page') }}">💬 Chatlar</a>
+        <a class="item" href="{{ url_for('catalog_page') }}">⚡ Obunalar</a>
+        <a class="item" href="{{ url_for('codex_page') }}">🧠 Codex</a>
+        {% if is_admin %}
+          <hr/>
+          <a class="item" href="{{ url_for('admin_page') }}">🛡️ Admin panel</a>
+        {% endif %}
+        <hr/>
+        <a class="item danger" href="#" onclick="logout(); return false;">🚪 Chiqish</a>
+      </div>
+    </div>
+  </aside>
+
+  <main class="chat-main">
+    <header class="chat-head">
+      <div>
+        <div class="title" id="chatTitle">{{ site_name }}</div>
+        <div class="meta" id="chatMeta">
+          {% if not chats %}Yangi suhbat boshlash uchun + tugmasini bosing
+          {% else %}{{ chats|length }} ta chat{% endif %}
+        </div>
+      </div>
+      <div class="nav-actions">
+        {% if is_admin %}
+          <a class="btn ghost sm" href="{{ url_for('admin_page') }}">Admin</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="chat-body" id="chatBody">
+      {% if not active_chat_id %}
+        <div class="chat-empty">
+          <h2>{{ site_name }}'ga xush kelibsiz, {{ current_user.first_name or '' }}</h2>
+          <p>Pastdagi maydonchaga savol yozing yoki + tugmasi bilan yangi chat oching.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="chat-composer">
+      <form class="neon-frame" id="composerForm">
+        <textarea id="composerInput" rows="1" placeholder="Xabar yozing..."></textarea>
+        <div class="chat-input-actions">
+          <button type="button" class="model-pick" id="modelPickBtn">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 8px var(--neon);"></span>
+            <span class="name">Model tanlash</span>
+            <span class="arrow">▾</span>
+            <div class="model-popover" id="modelPopover"></div>
+          </button>
+          <div class="grow"></div>
+          <button type="submit" class="icon-btn send" id="composerSend" title="Yuborish">↑</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+  window.__MODELS__ = {{ models|tojson }};
+  window.__ACTIVE_CHAT_ID__ = {{ active_chat_id|tojson }};
+  window.__MEMORY_USED__ = {{ memory_used|int }};
+  window.__MEMORY_LIMIT__ = {{ memory_limit|int }};
+
+  // landing dan kelgan matnni avto-to'ldirish
+  document.addEventListener('DOMContentLoaded', () => {
+    const pre = sessionStorage.getItem('aurexai-prefill');
+    if (pre) {
+      const t = document.getElementById('composerInput');
+      t.value = pre;
+      t.focus();
+      sessionStorage.removeItem('aurexai-prefill');
+    }
+  });
+</script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

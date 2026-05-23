@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Katalog - {{ site_name }}{% endblock %}
+{% block body %}
+
+<header class="topbar">
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }}</span>
+  </div>
+  <div class="nav-actions">
+    <button class="theme-toggle" onclick="toggleTheme()"><span class="knob">☾</span></button>
+    {% if current_user %}
+      <a class="btn ghost sm" href="{{ url_for('chat_page') }}">Chat</a>
+      {% if is_admin %}<a class="btn ghost sm" href="{{ url_for('admin_page') }}">Admin</a>{% endif %}
+      <button class="btn sm" onclick="logout()">Chiqish</button>
+    {% else %}
+      <a class="btn ghost sm" href="{{ url_for('login_page') }}">Kirish</a>
+      <a class="btn primary sm" href="{{ url_for('register_page') }}">Ro'yxatdan o'tish</a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="catalog-shell">
+  <h1>Tariflar va imkoniyatlar</h1>
+  <p class="sub">O'zingiz uchun mosini tanlang. Sotib olish uchun Telegram'da admin bilan bog'laning.</p>
+
+  <div class="tier-grid">
+    <!-- ODDIY -->
+    <div class="tier-card">
+      <div class="tier-name">ODDIY</div>
+      <div class="tier-price">Bepul</div>
+      <ul class="tier-features">
+        <li>Asosiy AI modellar</li>
+        <li>100 MB chat xotirasi</li>
+        <li>3 kunlik xotira saqlanishi</li>
+        <li>Cheklanmagan oddiy chatlar</li>
+        <li>Light / Dark mavzu</li>
+      </ul>
+      <a class="btn ghost full"
+         href="{% if current_user %}{{ url_for('chat_page') }}{% else %}{{ url_for('register_page') }}{% endif %}">
+        {% if current_user %}Hozir foydalanmoqda{% else %}Boshlash{% endif %}
+      </a>
+    </div>
+
+    <!-- PRO -->
+    <div class="tier-card featured">
+      <div class="tier-name">PRO</div>
+      <div class="tier-price">30 000 so'm <span class="per">/ oyiga</span></div>
+      <ul class="tier-features">
+        <li>ODDIY ning hammasi</li>
+        <li>PRO va ODDIY modellari</li>
+        <li>500 MB chat xotirasi</li>
+        <li>Tezroq javob</li>
+        <li>Prioritet qo'llab-quvvatlash</li>
+      </ul>
+      <a class="btn primary full" target="_blank" rel="noopener" href="https://t.me/{{ telegram_username }}?text=Salom!%20PRO%20obunani%20olishni%20xohlayman">
+        Sotib olish
+      </a>
+    </div>
+
+    <!-- PLUS -->
+    <div class="tier-card">
+      <div class="tier-name">PLUS</div>
+      <div class="tier-price">50 000 so'm <span class="per">/ oyiga</span></div>
+      <ul class="tier-features">
+        <li>PRO ning hammasi</li>
+        <li>PLUS, PRO va ODDIY barcha modellar</li>
+        <li>1 GB chat xotirasi</li>
+        <li>Codex (loyiha generatori)</li>
+        <li>GitHub bilan integratsiya</li>
+        <li>Kunlik 4 soatlik Codex limit</li>
+      </ul>
+      <a class="btn success full" target="_blank" rel="noopener" href="https://t.me/{{ telegram_username }}?text=Salom!%20PLUS%20obunani%20olishni%20xohlayman">
+        Sotib olish
+      </a>
+    </div>
+  </div>
+
+  <div style="margin-top:36px; max-width:720px; text-align:center; color:var(--text-dim); font-size:13px;">
+    Sotib olishdan keyin admin sizning hisobingizga 30 kun obuna ulashadi.
+    Savollar bo'lsa: <a href="https://t.me/{{ telegram_username }}" target="_blank">@{{ telegram_username }}</a>
+  </div>
+</section>
+{% endblock %}

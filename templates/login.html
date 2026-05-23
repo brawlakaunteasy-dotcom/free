@@ -1,31 +1,49 @@
 {% extends "base.html" %}
 {% block title %}Kirish - {{ site_name }}{% endblock %}
 {% block body %}
+
 <header class="topbar">
-  <div class="brand" onclick="location.href='/'">THEMC<span class="dot">.</span>DOMAIN<span class="dot">.</span>UZ</div>
+  <div class="brand" onclick="location.href='/'">
+    <span class="logo-mark">A</span>
+    <span>{{ site_name }}</span>
+  </div>
   <div class="nav-actions">
-    <a class="btn ghost" href="{{ url_for('landing') }}">BOSH SAHIFA</a>
+    <button class="theme-toggle" onclick="toggleTheme()"><span class="knob">☾</span></button>
+    <a class="btn ghost sm" href="{{ url_for('landing') }}">Bosh sahifa</a>
   </div>
 </header>
 
 <div class="auth-shell">
-  <div class="auth-card">
-    <h2 class="auth-title">QAYTIB KELDINGIZMI!</h2>
-    <p class="auth-sub">Hisobingizga kiring va domenlaringizni boshqaring.</p>
+  <div class="auth-card neon-frame">
+    <h2 class="auth-title">Qaytib kelganingiz bilan!</h2>
+    <p class="auth-sub">Sizni sog'indik! Iltimos, ma'lumotlaringizni kiriting.</p>
+
     <div class="error-msg" id="err"></div>
+
     <form id="loginForm">
       <div class="field">
-        <label for="username">USERNAME YOKI EMAIL</label>
-        <input id="username" name="username" autocomplete="username" required />
+        <label for="email">Email yoki Username</label>
+        <input id="email" name="email" type="email" autocomplete="username" placeholder="owner@aurexai.uz" required />
       </div>
       <div class="field">
-        <label for="password">PAROL</label>
+        <label for="password">Parol</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required />
       </div>
-      <button class="btn primary full" type="submit">KIRISH</button>
+
+      <div class="auth-row">
+        <label class="check">
+          <input type="checkbox" id="remember" />
+          <span>Eslab qolish</span>
+        </label>
+        <a href="#" onclick="window.toast('Adminga murojaat qiling: t.me/{{ telegram_username }}','warn'); return false;">Parolni unutdingizmi?</a>
+      </div>
+
+      <button class="btn success full" type="submit">KIRISH</button>
     </form>
+
     <div class="auth-foot">
-      Hisobingiz yo'qmi? <a href="{{ url_for('register_page') }}">RO'YXATDAN O'TING</a>
+      Hisobingiz yo'qmi?
+      <a href="{{ url_for('register_page') }}">Ro'yxatdan o'ting</a>
     </div>
   </div>
 </div>
@@ -35,14 +53,16 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = document.getElementById('err');
   err.classList.remove('show');
-  const body = {
-    username: document.getElementById('username').value.trim(),
-    password: document.getElementById('password').value,
-  };
   try {
-    const r = await api('/api/login', { method: 'POST', body });
-    toast('Xush kelibsiz!', 'success', 1500);
-    setTimeout(() => { window.location.href = r.redirect || '/dashboard'; }, 400);
+    const r = await window.api('/api/login', {
+      method: 'POST',
+      body: {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+      },
+    });
+    window.toast('Xush kelibsiz!', 'success', 1200);
+    setTimeout(() => { window.location.href = r.redirect || '/chat'; }, 350);
   } catch (ex) {
     err.textContent = ex.message;
     err.classList.add('show');
